@@ -425,20 +425,33 @@
                     <failOnViolation>false</failOnViolation>
                 </configuration>
             </plugin>
-            <!-- Fails the build when a dependency or plugin differs from lockfile.json.
-                 After a dependency change, regenerate the lock file with:
-                 mvn io.github.chains-project:maven-lockfile:5.19.0:generate -->
-            <plugin>
-                <groupId>io.github.chains-project</groupId>
-                <artifactId>maven-lockfile</artifactId>
-                <version>5.19.0</version>
-                <executions>
-                    <execution>
-                        <phase>validate</phase>
-                        <goals><goal>validate</goal></goals>
-                    </execution>
-                </executions>
-            </plugin>
         </plugins>
     </build>
+    <profiles>
+        <!-- Fails the build when a dependency or plugin differs from lockfile.json.
+             After a dependency change, regenerate the lock file (on JDK 17 or later) with:
+             mvn io.github.chains-project:maven-lockfile:5.19.0:generate
+             The plugin needs JDK 17, so builds on JDK 11 skip this check. -->
+        <profile>
+            <id>lockfile</id>
+            <activation>
+                <jdk>[17,)</jdk>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>io.github.chains-project</groupId>
+                        <artifactId>maven-lockfile</artifactId>
+                        <version>5.19.0</version>
+                        <executions>
+                            <execution>
+                                <phase>validate</phase>
+                                <goals><goal>validate</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
