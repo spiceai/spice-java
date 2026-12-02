@@ -25,4 +25,38 @@
             <version>${spiceai.version}</version>
         </dependency>
     </dependencies>
+    <build>
+        <!-- Pin the plugins that Maven adds by default, so lockfile.json does not
+             change with the Maven version. -->
+        <pluginManagement>
+            <plugins>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-clean-plugin</artifactId><version>3.2.0</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><version>3.3.1</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.2.5</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>3.4.1</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-install-plugin</artifactId><version>3.1.2</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-deploy-plugin</artifactId><version>3.1.2</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-site-plugin</artifactId><version>3.12.1</version></plugin>
+            </plugins>
+        </pluginManagement>
+        <plugins>
+            <!-- Fails the build when a dependency or plugin differs from lockfile.json.
+                 After a dependency change, regenerate the lock file with:
+                 mvn io.github.chains-project:maven-lockfile:5.19.0:generate
+                 The lock records the SDK's dependency tree. When the SDK version or its
+                 dependencies change, run `mvn install -DskipTests` in the SDK root first. -->
+            <plugin>
+                <groupId>io.github.chains-project</groupId>
+                <artifactId>maven-lockfile</artifactId>
+                <version>5.19.0</version>
+                <executions>
+                    <execution>
+                        <phase>validate</phase>
+                        <goals><goal>validate</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>
