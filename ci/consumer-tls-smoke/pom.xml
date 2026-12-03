@@ -18,6 +18,9 @@
         <!-- Overridden by CI after `mvn install` of the SDK under test. -->
         <spiceai.version>0.8.1</spiceai.version>
     </properties>
+    <!-- No lockfile.json here: CI resolves the SDK jar that the same job builds, and
+         its checksum is not equal to the published jar. The SDK's own lockfile.json
+         locks the dependency tree that this project gets. -->
     <dependencies>
         <dependency>
             <groupId>ai.spice</groupId>
