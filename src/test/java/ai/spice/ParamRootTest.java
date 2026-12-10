@@ -24,8 +24,11 @@ package ai.spice;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Arrays;
 
 import org.apache.arrow.vector.FieldVector;
+import org.apache.arrow.vector.Float2Vector;
+import org.apache.arrow.vector.types.FloatingPointPrecision;
 import org.apache.arrow.vector.types.pojo.ArrowType;
 import org.apache.arrow.vector.VectorSchemaRoot;
 
@@ -165,6 +168,33 @@ public class ParamRootTest extends TestCase {
             fail("Expected IllegalArgumentException");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage(), expected.getMessage().contains("does not fit decimal(4, 0)"));
+        }
+    }
+
+    /** Param.float16 takes IEEE 754 half-precision bits; 0x3C00 is 1.0. */
+    public void testFloat16Binds() throws Exception {
+        try (SpiceClient client = SpiceClient.builder().build();
+                VectorSchemaRoot root = client.createParameterRoot(Param.float16((short) 0x3C00))) {
+            assertEquals(new ArrowType.FloatingPoint(FloatingPointPrecision.HALF),
+                    root.getSchema().getFields().get(0).getType());
+            assertEquals(1.0f, ((Float2Vector) root.getVector(0)).getValueAsFloat(0));
+        }
+    }
+
+    public void testFixedSizeBinaryBinds() throws Exception {
+        byte[] uuid = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
+        assertTrue(Arrays.equals(uuid,
+                (byte[]) bindOne(Param.fixedSizeBinary(uuid, 16), new ArrowType.FixedSizeBinary(16))));
+    }
+
+    /** A value that does not match the declared width says so, naming both sizes. */
+    public void testFixedSizeBinaryWrongWidthIsRejected() throws Exception {
+        try {
+            bindOne(Param.fixedSizeBinary(new byte[] { 1, 2, 3 }, 16), null);
+            fail("Expected IllegalArgumentException");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage(), expected.getMessage().contains("3 bytes"));
+            assertTrue(expected.getMessage(), expected.getMessage().contains("FixedSizeBinary(16)"));
         }
     }
 }

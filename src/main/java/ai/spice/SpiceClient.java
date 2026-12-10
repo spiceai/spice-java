@@ -85,6 +85,8 @@ import org.apache.arrow.vector.Decimal256Vector;
 import org.apache.arrow.vector.DecimalVector;
 import org.apache.arrow.vector.DurationVector;
 import org.apache.arrow.vector.FieldVector;
+import org.apache.arrow.vector.FixedSizeBinaryVector;
+import org.apache.arrow.vector.Float2Vector;
 import org.apache.arrow.vector.Float4Vector;
 import org.apache.arrow.vector.Float8Vector;
 import org.apache.arrow.vector.IntVector;
@@ -1452,6 +1454,21 @@ public class SpiceClient implements AutoCloseable {
                 Decimal256Vector decVector = (Decimal256Vector) vector;
                 decVector.setSafe(index,
                         fitDecimal((BigDecimal) value, decVector.getPrecision(), decVector.getScale()));
+            }
+            // Half-precision float: Param.float16 carries the IEEE 754 bits as a short
+            else if (vector instanceof Float2Vector) {
+                ((Float2Vector) vector).setSafe(index, (Short) value);
+            }
+            // Fixed-size binary: the value must be exactly the declared width
+            else if (vector instanceof FixedSizeBinaryVector) {
+                FixedSizeBinaryVector fsbVector = (FixedSizeBinaryVector) vector;
+                byte[] bytes = (byte[]) value;
+                if (bytes.length != fsbVector.getByteWidth()) {
+                    throw new IllegalArgumentException("A FixedSizeBinary(" + fsbVector.getByteWidth()
+                            + ") parameter needs exactly " + fsbVector.getByteWidth() + " bytes, got "
+                            + bytes.length + " bytes");
+                }
+                fsbVector.setSafe(index, bytes);
             } else {
                 throw new IllegalArgumentException("Unsupported vector type: " + vector.getClass().getName());
             }
