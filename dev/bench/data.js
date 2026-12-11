@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796890483779,
+  "lastUpdate": 1796976861565,
   "repoUrl": "https://github.com/spiceai/spice-java",
   "entries": {
     "spice-java in-process benchmarks": [
@@ -5496,6 +5496,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "sql() p50",
             "value": 592,
+            "unit": "us"
+          },
+          {
+            "name": "param-root bytes per 100 binds",
+            "value": 3490,
+            "unit": "bytes"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Jack Eadie",
+            "username": "Jeadie",
+            "email": "jack@spice.ai"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "4167f173008d22004e07cb4da315c8f9375c1476",
+          "message": "build: lock Maven dependencies with maven-lockfile (#72)\n\n* build: lock Maven dependencies with maven-lockfile\n\nAdd lockfile.json (maven-lockfile 5.19.0, format v2) for the SDK and for\nci/consumer-tls-smoke. The validate goal runs in the validate phase, so\nevery Maven build fails when a dependency, plugin or checksum changes\nwithout a lock update. Pin Maven's default lifecycle plugins so the lock\ndoes not change with the Maven version.\n\n* build: run the lock check on JDK 17+ only; do not lock the consumer smoke\n\nmaven-lockfile 5.19.0 needs JDK 17, and Maven 3.9.15 refuses to run it\non JDK 11, so the plugin is in a profile that activates on JDK 17 or\nlater. The JDK 11 build still compiles and tests.\n\nci/consumer-tls-smoke resolves the SDK jar that the same CI job builds.\nvalidate hashes local artifacts, and that jar is not byte-equal to the\npublished jar, so a checksum lock cannot hold there. The SDK lock file\nalready covers the dependency tree that the consumer gets.",
+          "timestamp": "2026-12-03T04:43:01Z",
+          "url": "https://github.com/spiceai/spice-java/commit/4167f173008d22004e07cb4da315c8f9375c1476"
+        },
+        "date": 1796976861182,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "queryWithParams cached p50",
+            "value": 2749,
+            "unit": "us"
+          },
+          {
+            "name": "queryWithParams uncached p50",
+            "value": 2699,
+            "unit": "us"
+          },
+          {
+            "name": "sql() p50",
+            "value": 1024,
             "unit": "us"
           },
           {
