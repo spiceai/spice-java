@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797581451969,
+  "lastUpdate": 1797667792478,
   "repoUrl": "https://github.com/spiceai/spice-java",
   "entries": {
     "spice-java in-process benchmarks": [
@@ -5706,6 +5706,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "sql() p50",
             "value": 1037,
+            "unit": "us"
+          },
+          {
+            "name": "param-root bytes per 100 binds",
+            "value": 3490,
+            "unit": "bytes"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Emma",
+            "username": "spiceemma",
+            "email": "98318442+spiceemma@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "0615db73063a31d676ffb710f212d5c687d3f85e",
+          "message": "fix: bind Param.float16 and Param.fixedSizeBinary instead of rejecting them (#73)\n\nCo-authored-by: Emma Spice <emma@EmmasMacStudio.localdomain>",
+          "timestamp": "2026-12-17T23:12:39Z",
+          "url": "https://github.com/spiceai/spice-java/commit/0615db73063a31d676ffb710f212d5c687d3f85e"
+        },
+        "date": 1797667791608,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "queryWithParams cached p50",
+            "value": 2786,
+            "unit": "us"
+          },
+          {
+            "name": "queryWithParams uncached p50",
+            "value": 3050,
+            "unit": "us"
+          },
+          {
+            "name": "sql() p50",
+            "value": 1155,
             "unit": "us"
           },
           {
