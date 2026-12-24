@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798013513132,
+  "lastUpdate": 1798099899832,
   "repoUrl": "https://github.com/spiceai/spice-java",
   "entries": {
     "spice-java in-process benchmarks": [
@@ -5916,6 +5916,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "sql() p50",
             "value": 1119,
+            "unit": "us"
+          },
+          {
+            "name": "param-root bytes per 100 binds",
+            "value": 3490,
+            "unit": "bytes"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Jack Eadie",
+            "username": "Jeadie",
+            "email": "jack@spice.ai"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "7d73071929e00584704e819c2f73b1c89121a9cc",
+          "message": "Move demo dataset references to the new public bucket (#74)\n\n* Move demo dataset references to the new public bucket\n\n* Load only the 2024 taxi data from the new bucket\n\nIn the new bucket, taxi_trips/ also holds 2025 data and a sample file. The old taxi_trips/2024/ path held only 2024 data (2.96M rows).",
+          "timestamp": "2026-12-20T23:18:48Z",
+          "url": "https://github.com/spiceai/spice-java/commit/7d73071929e00584704e819c2f73b1c89121a9cc"
+        },
+        "date": 1798099899386,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "queryWithParams cached p50",
+            "value": 2646,
+            "unit": "us"
+          },
+          {
+            "name": "queryWithParams uncached p50",
+            "value": 2865,
+            "unit": "us"
+          },
+          {
+            "name": "sql() p50",
+            "value": 1081,
             "unit": "us"
           },
           {
