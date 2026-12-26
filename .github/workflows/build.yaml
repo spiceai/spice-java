@@ -14,6 +14,9 @@ jobs:
     name: Build and test ${{matrix.os}}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -35,15 +38,10 @@ jobs:
         run: javac -version
 
       - name: Display Maven version
-        run: mvn -version
+        run: ./mvnw -version
 
-      - name: Build (Unix)
-        if: matrix.os != 'windows-latest'
-        run: mvn install -DskipTests=true -Dgpg.skip -B -V
-
-      - name: Build (Windows)
-        if: matrix.os == 'windows-latest'
-        run: mvn --% install -DskipTests=true -Dgpg.skip -B -V # tell powershell to stop parsing with --% so it doesn't error with "Unknown lifecycle phase .skip"
+      - name: Build
+        run: ./mvnw install -DskipTests=true -Dgpg.skip -B -V
 
       - name: Install Spice
         uses: ./.github/actions/setup-spice
@@ -52,7 +50,7 @@ jobs:
         uses: ./.github/actions/start-spice-app
 
       - name: Test
-        run: mvn test -B
+        run: ./mvnw test -B
         env:
           API_KEY: ${{ secrets.SPICE_CLOUD_QUICKSTART_API_KEY }}
 
@@ -124,10 +122,10 @@ jobs:
         run: javac -version
 
       - name: Display Maven version
-        run: mvn -version
+        run: ./mvnw -version
 
       - name: Build
-        run: mvn install -DskipTests=true -Dgpg.skip -B -V
+        run: ./mvnw install -DskipTests=true -Dgpg.skip -B -V
 
       - name: Install Spice
         uses: ./.github/actions/setup-spice
@@ -143,7 +141,7 @@ jobs:
           if [ "${{ matrix.java.version }}" -ge 23 ] 2>/dev/null; then
             EXTRA="--sun-misc-unsafe-memory-access=allow"
           fi
-          mvn test -B -DextraArgLine="$EXTRA"
+          ./mvnw test -B -DextraArgLine="$EXTRA"
         env:
           API_KEY: ${{ secrets.SPICE_CLOUD_QUICKSTART_API_KEY }}
 
@@ -172,16 +170,16 @@ jobs:
           cache: maven
 
       - name: Build
-        run: mvn install -DskipTests=true -Dgpg.skip -B -V
+        run: ./mvnw install -DskipTests=true -Dgpg.skip -B -V
 
       - name: Maven Enforcer
-        run: mvn validate -B
+        run: ./mvnw validate -B
 
       - name: SpotBugs
-        run: mvn spotbugs:check -B
+        run: ./mvnw spotbugs:check -B
 
       - name: Checkstyle + API compatibility (japicmp vs latest release)
-        run: mvn checkstyle:check japicmp:cmp -B
+        run: ./mvnw checkstyle:check japicmp:cmp -B
 
       - name: Cache OWASP Dependency-Check data
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -212,7 +210,7 @@ jobs:
           if [ -n "$NVD_API_KEY" ]; then
             EXTRA="-DnvdApiKey=$NVD_API_KEY"
           fi
-          mvn dependency-check:update-only -B $EXTRA
+          ./mvnw dependency-check:update-only -B $EXTRA
 
       # Gate only on a completed update: a partial database makes
       # dependency-check force a full re-download regardless of
@@ -220,7 +218,7 @@ jobs:
       - name: OWASP Dependency-Check (gating)
         if: steps.nvd-update.outcome == 'success'
         timeout-minutes: 10
-        run: mvn dependency-check:check -B -DautoUpdate=false
+        run: ./mvnw dependency-check:check -B -DautoUpdate=false
 
       - name: OWASP gate skipped notice
         if: steps.nvd-update.outcome != 'success'
@@ -256,7 +254,7 @@ jobs:
       - name: Run chaos e2e tests
         env:
           SPICE_E2E_CHAOS: "1"
-        run: mvn test -B -Dtest=ChaosE2ETest -DfailIfNoTests=true
+        run: ./mvnw test -B -Dtest=ChaosE2ETest -DfailIfNoTests=true
 
   consumer-tls-smoke:
     name: Consumer TLS smoke (installed artifact)
@@ -275,10 +273,10 @@ jobs:
           cache: maven
 
       - name: Install SDK to local Maven repo
-        run: mvn install -DskipTests=true -Dgpg.skip -B -V
+        run: ./mvnw install -DskipTests=true -Dgpg.skip -B -V
 
       - name: "Outside consumer: single Netty version + Cloud TLS handshake"
         run: |
           export SPICEAI_VERSION
-          SPICEAI_VERSION="$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)"
+          SPICEAI_VERSION="$(./mvnw help:evaluate -Dexpression=project.version -q -DforceStdout)"
           bash ci/consumer-tls-smoke/run.sh

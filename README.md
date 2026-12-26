@@ -30,7 +30,7 @@ implementation 'ai.spice:spiceai:0.8.1'
 Pre-built jars are available from a public [maven](https://mvnrepository.com/artifact/ai.spice/spiceai) repository. To build a .jar, execute the command below from the repository root:
 
 ```shell
-mvn package -Dmaven.test.skip=true
+./mvnw package -Dmaven.test.skip=true
 ```
 
 ## Supported Java Versions

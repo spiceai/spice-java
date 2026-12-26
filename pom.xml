@@ -430,7 +430,7 @@
     <profiles>
         <!-- Fails the build when a dependency or plugin differs from lockfile.json.
              After a dependency change, regenerate the lock file (on JDK 17 or later) with:
-             mvn io.github.chains-project:maven-lockfile:5.19.0:generate
+             ./mvnw io.github.chains-project:maven-lockfile:5.19.0:generate
              The plugin needs JDK 17, so builds on JDK 11 skip this check. -->
         <profile>
             <id>lockfile</id>
