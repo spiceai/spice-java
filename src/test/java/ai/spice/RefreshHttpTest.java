@@ -112,6 +112,29 @@ public class RefreshHttpTest extends TestCase {
         }
     }
 
+    public void testRefreshDatasetResolvesTrailingSlashBase() throws Exception {
+        try (SpiceClient client = SpiceClient.builder()
+                .withHttpAddress(new URI("http://localhost:" + httpServer.getAddress().getPort() + "/"))
+                .build()) {
+            client.refreshDataset("taxi_trips");
+            assertEquals("a trailing slash on the base address must not double up",
+                    "/v1/datasets/taxi_trips/acceleration/refresh", lastRawPath.get());
+            client.refreshDataset("my table");
+            assertEquals("/v1/datasets/my%20table/acceleration/refresh", lastRawPath.get());
+        }
+    }
+
+    public void testRefreshDatasetKeepsBasePathPrefix() throws Exception {
+        for (String base : new String[] {"/gateway", "/gateway/"}) {
+            try (SpiceClient client = SpiceClient.builder()
+                    .withHttpAddress(new URI("http://localhost:" + httpServer.getAddress().getPort() + base))
+                    .build()) {
+                client.refreshDataset("taxi_trips");
+                assertEquals("/gateway/v1/datasets/taxi_trips/acceleration/refresh", lastRawPath.get());
+            }
+        }
+    }
+
     public void testRefreshDatasetSendsApiKeyWhenConfigured() throws Exception {
         try (SpiceClient client = newClient("test-app|test-key")) {
             client.refreshDataset("taxi_trips");
