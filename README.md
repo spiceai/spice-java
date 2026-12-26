@@ -30,8 +30,10 @@ implementation 'ai.spice:spiceai:0.8.1'
 Pre-built jars are available from a public [maven](https://mvnrepository.com/artifact/ai.spice/spiceai) repository. To build a .jar, execute the command below from the repository root:
 
 ```shell
-mvn package -Dmaven.test.skip=true
+./mvnw package -Dmaven.test.skip=true
 ```
+
+`./mvnw` downloads Maven 3.9.16 on first use. It needs a JDK: set `JAVA_HOME`, or put `java` on the `PATH`. On Windows, run `mvnw.cmd` instead.
 
 ## Supported Java Versions
 
@@ -258,7 +260,7 @@ Or use the generic constructors:
 - Boolean: `boolean`
 - Binary: `byte[]`
 - Temporal: `LocalDate`, `LocalTime`, `LocalDateTime`, `Duration`
-- Decimal: `BigDecimal`
+- Decimal: `BigDecimal`, as `decimal128` with the value's own precision and scale, or `decimal256` past 38 digits. A negative scale (`1E+2`) binds as the integer. With `decimal128` / `decimal256` the value is padded to the scale you give; a value that would need rounding or more digits than the precision is rejected with `IllegalArgumentException`.
 - Null: `null`
 
 ### Memory Configuration
@@ -467,6 +469,11 @@ for (SearchMatch match : response.getResults()) {
     System.out.printf("%s (score=%.3f)%n", match.getDataset(), match.getScore());
 }
 ```
+
+Values in `getPrimaryKey()`, `getData()`, `getMetadata()`, and `getMatches()` are decoded
+from JSON. An integer is a `Long` (a `BigInteger` when it is outside the `long` range), so
+a 64-bit key is exact; any other number is a `Double`. Read one with
+`((Number) value).longValue()`. `NsqlResponse.getData()` follows the same rule.
 
 ### Natural Language to SQL (Nsql)
 

@@ -163,6 +163,33 @@ public class SearchTest extends TestCase {
         }
     }
 
+    // 2^53 + 1 is the smallest positive integer a double cannot hold.
+    public void testSearchKeepsLargeIntegersExact() throws Exception {
+        responseBody = "{"
+                + "\"results\":[{"
+                + "\"dataset\":\"messages\","
+                + "\"_score\":0.5,"
+                + "\"matches\":{\"body\":[9007199254740993]},"
+                + "\"primary_key\":{\"id\":9007199254740993},"
+                + "\"data\":{\"account_id\":9223372036854775807,\"counter\":18446744073709551615,"
+                + "\"small\":7,\"ratio\":0.25,\"big\":1e30},"
+                + "\"metadata\":{\"shard\":-9007199254740993}"
+                + "}],"
+                + "\"duration_ms\":4"
+                + "}";
+        try (SpiceClient client = newClient()) {
+            SearchMatch match = client.search(new SearchRequest("hello")).getResults().get(0);
+            assertEquals(Long.valueOf(9007199254740993L), match.getPrimaryKey().get("id"));
+            assertEquals(Long.valueOf(9007199254740993L), match.getMatches().get("body").get(0));
+            assertEquals(Long.valueOf(Long.MAX_VALUE), match.getData().get("account_id"));
+            assertEquals(new java.math.BigInteger("18446744073709551615"), match.getData().get("counter"));
+            assertEquals(Long.valueOf(7L), match.getData().get("small"));
+            assertEquals(Double.valueOf(0.25), match.getData().get("ratio"));
+            assertEquals(Double.valueOf(1e30), match.getData().get("big"));
+            assertEquals(Long.valueOf(-9007199254740993L), match.getMetadata().get("shard"));
+        }
+    }
+
     public void testSearchDecodesFullResponse() throws Exception {
         responseBody = "{"
                 + "\"results\":[{"

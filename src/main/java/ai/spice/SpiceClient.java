@@ -24,9 +24,11 @@ package ai.spice;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.ConnectException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -46,6 +48,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -78,9 +81,12 @@ import org.apache.arrow.vector.BigIntVector;
 import org.apache.arrow.vector.BitVector;
 import org.apache.arrow.vector.DateDayVector;
 import org.apache.arrow.vector.DateMilliVector;
+import org.apache.arrow.vector.Decimal256Vector;
 import org.apache.arrow.vector.DecimalVector;
 import org.apache.arrow.vector.DurationVector;
 import org.apache.arrow.vector.FieldVector;
+import org.apache.arrow.vector.FixedSizeBinaryVector;
+import org.apache.arrow.vector.Float2Vector;
 import org.apache.arrow.vector.Float4Vector;
 import org.apache.arrow.vector.Float8Vector;
 import org.apache.arrow.vector.IntVector;
@@ -124,6 +130,7 @@ import com.github.rholder.retry.StopStrategies;
 import com.github.rholder.retry.WaitStrategies;
 import com.google.common.base.Strings;
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -145,11 +152,16 @@ public class SpiceClient implements AutoCloseable {
     private static final long BYTES_PER_MB = 1024L * 1024L;
 
     // Cached Gson instance for JSON serialization (thread-safe)
-    private static final Gson GSON = new Gson();
+    private static final Gson GSON = new GsonBuilder()
+            .setObjectToNumberStrategy(JsonNumbers.EXACT_INTEGERS)
+            .create();
 
     // Cap for large dataset results and metadata (~2 GiB, max safe signed-int value)
     private static final int MAX_INBOUND_MESSAGE_SIZE = Integer.MAX_VALUE;
     private static final int MAX_INBOUND_METADATA_SIZE = Integer.MAX_VALUE;
+
+    private static final String SUPPORTED_FLIGHT_SCHEMES =
+            "use https or grpc+tls for TLS, or http, grpc or grpc+tcp for plaintext";
 
     /** Default number of gRPC channels (HTTP/2 connections) per client. */
     static final int DEFAULT_CHANNEL_COUNT = 1;
@@ -288,15 +300,9 @@ public class SpiceClient implements AutoCloseable {
         this.queryTimeout = queryTimeout;
         this.statementCache = new PreparedStatementCache(statementCacheSize);
 
-        // Arrow Flight requires URI to be grpc protocol, convert http/https for
-        // convinience
-        if (flightAddress.getScheme().equals("https")) {
-            this.flightAddress = URI.create("grpc+tls://" + flightAddress.getHost() + ":" + flightAddress.getPort());
-        } else if (flightAddress.getScheme().equals("http")) {
-            this.flightAddress = URI.create("grpc+tcp://" + flightAddress.getHost() + ":" + flightAddress.getPort());
-        } else {
-            this.flightAddress = flightAddress;
-        }
+        // Arrow Flight requires URI to be grpc protocol; http/https are accepted for
+        // convenience. Unsupported schemes are rejected rather than dialled in plaintext.
+        this.flightAddress = normalizeFlightAddress(flightAddress);
 
         // Convert megabytes to bytes for RootAllocator:
         // https://arrow.apache.org/java/main/reference/org.apache.arrow.memory.core/org/apache/arrow/memory/RootAllocator.html
@@ -501,6 +507,59 @@ public class SpiceClient implements AutoCloseable {
         return !Strings.isNullOrEmpty(apiKey) && !Strings.isNullOrEmpty(appId);
     }
 
+    /**
+     * Maps a configured Flight address onto the {@code grpc+tls} or
+     * {@code grpc+tcp} scheme that {@code buildFlightChannel()} dials.
+     *
+     * <p>
+     * URI schemes are case-insensitive (RFC 3986), so {@code HTTPS://} selects
+     * TLS exactly as {@code https://} does. A scheme that is neither explicitly
+     * TLS nor explicitly plaintext is rejected: falling back to plaintext would
+     * send the API key and query traffic unencrypted to an address the caller
+     * may have meant to secure (e.g. {@code grpcs://}).
+     *
+     * @param address the configured Flight address
+     * @return the address with a canonical {@code grpc+tls} or {@code grpc+tcp}
+     *         scheme and the original host and port
+     * @throws IllegalArgumentException if the scheme is unsupported or the
+     *                                  address has no host
+     */
+    static URI normalizeFlightAddress(URI address) {
+        if (address == null) {
+            throw new IllegalArgumentException("flightAddress can't be null");
+        }
+        String scheme = address.getScheme();
+        if (scheme == null) {
+            throw new IllegalArgumentException("Flight address has no scheme; " + SUPPORTED_FLIGHT_SCHEMES);
+        }
+        String canonicalScheme;
+        switch (scheme.toLowerCase(Locale.ROOT)) {
+            case "https":
+            case "grpc+tls":
+                canonicalScheme = "grpc+tls";
+                break;
+            case "http":
+            case "grpc":
+            case "grpc+tcp":
+                canonicalScheme = "grpc+tcp";
+                break;
+            default:
+                throw new IllegalArgumentException(
+                        "Unsupported Flight address scheme \"" + scheme + "\"; " + SUPPORTED_FLIGHT_SCHEMES);
+        }
+        // getHost() is null when the authority is not a valid server address
+        // (e.g. a host name containing '_'); dialling it would target "null".
+        String host = address.getHost();
+        if (Strings.isNullOrEmpty(host)) {
+            throw new IllegalArgumentException("Flight address must include a valid host name");
+        }
+        try {
+            return new URI(canonicalScheme, null, host, address.getPort(), null, null, null);
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException("Invalid Flight address: " + e.getMessage(), e);
+        }
+    }
+
     private FlightChannel buildFlightChannel() {
         // Build a gRPC channel using forTarget() with the "dns:///" scheme so that
         // gRPC's DnsNameResolver periodically re-resolves the hostname. This is critical
@@ -547,7 +606,9 @@ public class SpiceClient implements AutoCloseable {
                 .keepAliveTimeout(KEEPALIVE_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
                 .keepAliveWithoutCalls(true)
                 .maxInboundMessageSize(MAX_INBOUND_MESSAGE_SIZE)
-                .maxInboundMetadataSize(MAX_INBOUND_METADATA_SIZE);
+                .maxInboundMetadataSize(MAX_INBOUND_METADATA_SIZE)
+                // gRPC drops a user-agent set as call metadata; the channel option is the one it sends.
+                .userAgent(userAgentString());
         ManagedChannel channel = channelBuilder.build();
 
         try {
@@ -559,14 +620,6 @@ public class SpiceClient implements AutoCloseable {
             } else {
                 // prepare additional headers to insert into Flight requests
                 Map<String, String> headers = new HashMap<>();
-                String uaString;
-                if (Strings.isNullOrEmpty(userAgent)) {
-                    uaString = Config.getUserAgent();
-                } else {
-                    // Prepend the user-supplied user agent string with the Spice.ai user agent
-                    uaString = userAgent + " " + Config.getUserAgent();
-                }
-                headers.put("User-Agent", uaString);
 
                 if (usesBearerAuth()) {
                     // Spice OSS runtimes secured with an API key accept only a Bearer
@@ -1170,6 +1223,8 @@ public class SpiceClient implements AutoCloseable {
     private static final ArrowType INFER_TIMESTAMP_MICRO_UTC = new ArrowType.Timestamp(TimeUnit.MICROSECOND, "UTC");
     private static final ArrowType INFER_TIMESTAMP_MICRO_NAIVE = new ArrowType.Timestamp(TimeUnit.MICROSECOND, null);
     private static final ArrowType INFER_DURATION_MICRO = new ArrowType.Duration(TimeUnit.MICROSECOND);
+    private static final int MAX_DECIMAL128_PRECISION = 38;
+    private static final int MAX_DECIMAL256_PRECISION = 76;
 
     /**
      * Infers the Arrow type from a Java value.
@@ -1247,16 +1302,25 @@ public class SpiceClient implements AutoCloseable {
         // Decimal - must create new instance due to precision/scale
         if (value instanceof BigDecimal) {
             BigDecimal bd = (BigDecimal) value;
-            int precision = Math.max(bd.precision(), 1);
-            int scale = Math.max(bd.scale(), 0);
-            // Ensure precision is at least scale + 1
-            precision = Math.max(precision, scale + 1);
-            // Cap at Decimal128 max precision
-            if (precision <= 38) {
-                return new ArrowType.Decimal(precision, scale, 128);
-            } else {
-                return new ArrowType.Decimal(precision, scale, 256);
+            // A negative scale (1E+2, or any stripTrailingZeros() result) is
+            // bound as the same integer at scale 0, so the inferred type and
+            // the written value agree.
+            long scale = Math.max(bd.scale(), 0);
+            long digits = bd.signum() == 0 ? 1L : (long) bd.precision() - Math.min(bd.scale(), 0);
+            long precision = Math.max(digits, scale + 1);
+            if (precision <= MAX_DECIMAL256_PRECISION && bd.scale() < 0) {
+                bd = bd.setScale(0);
             }
+            if (precision <= MAX_DECIMAL128_PRECISION) {
+                return new ArrowType.Decimal((int) precision, (int) scale, 128);
+            }
+            if (precision <= MAX_DECIMAL256_PRECISION) {
+                return new ArrowType.Decimal((int) precision, (int) scale, 256);
+            }
+            throw new IllegalArgumentException(
+                    "Decimal parameter " + bd + " needs precision " + precision
+                            + ", more than the " + MAX_DECIMAL256_PRECISION
+                            + " digits a decimal256 holds. Bind it as a string instead.");
         }
 
         throw new IllegalArgumentException(
@@ -1357,32 +1421,34 @@ public class SpiceClient implements AutoCloseable {
             }
             // Duration vector
             else if (vector instanceof DurationVector) {
-                Duration duration = (Duration) value;
-                ArrowType.Duration durationType = (ArrowType.Duration) type;
-                long durationValue;
-                switch (durationType.getUnit()) {
-                    case SECOND:
-                        durationValue = duration.getSeconds();
-                        break;
-                    case MILLISECOND:
-                        durationValue = duration.toMillis();
-                        break;
-                    case MICROSECOND:
-                        durationValue = duration.toNanos() / 1_000;
-                        break;
-                    case NANOSECOND:
-                        durationValue = duration.toNanos();
-                        break;
-                    default:
-                        durationValue = duration.toNanos() / 1_000; // Default to microseconds
-                }
+                long durationValue = toDurationValue((Duration) value,
+                        ((ArrowType.Duration) type).getUnit());
                 ((DurationVector) vector).setSafe(index, durationValue);
             }
             // Decimal vector
             else if (vector instanceof DecimalVector) {
                 DecimalVector decVector = (DecimalVector) vector;
-                BigDecimal bd = (BigDecimal) value;
-                decVector.setSafe(index, bd);
+                decVector.setSafe(index,
+                        fitDecimal((BigDecimal) value, decVector.getPrecision(), decVector.getScale()));
+            } else if (vector instanceof Decimal256Vector) {
+                Decimal256Vector decVector = (Decimal256Vector) vector;
+                decVector.setSafe(index,
+                        fitDecimal((BigDecimal) value, decVector.getPrecision(), decVector.getScale()));
+            }
+            // Half-precision float: Param.float16 carries the IEEE 754 bits as a short
+            else if (vector instanceof Float2Vector) {
+                ((Float2Vector) vector).setSafe(index, (Short) value);
+            }
+            // Fixed-size binary: the value must be exactly the declared width
+            else if (vector instanceof FixedSizeBinaryVector) {
+                FixedSizeBinaryVector fsbVector = (FixedSizeBinaryVector) vector;
+                byte[] bytes = (byte[]) value;
+                if (bytes.length != fsbVector.getByteWidth()) {
+                    throw new IllegalArgumentException("A FixedSizeBinary(" + fsbVector.getByteWidth()
+                            + ") parameter needs exactly " + fsbVector.getByteWidth() + " bytes, got "
+                            + bytes.length + " bytes");
+                }
+                fsbVector.setSafe(index, bytes);
             } else {
                 throw new IllegalArgumentException("Unsupported vector type: " + vector.getClass().getName());
             }
@@ -1392,6 +1458,47 @@ public class SpiceClient implements AutoCloseable {
                             " to " + vector.getClass().getSimpleName(),
                     e);
         }
+    }
+
+    /**
+     * Rescales {@code value} to a decimal column's scale without rounding, so
+     * {@code Param.decimal128(new BigDecimal("1.5"), 10, 2)} binds 1.50 and
+     * {@code new BigDecimal("1E+2")} binds 100. Arrow requires the value's
+     * scale to equal the column's exactly.
+     *
+     * @throws IllegalArgumentException if the value has more fractional digits
+     *                                  than the scale, or more digits than the
+     *                                  precision
+     */
+    static BigDecimal fitDecimal(BigDecimal value, int precision, int scale) {
+        if (value.signum() != 0 && scale > value.scale()) {
+            long needed = (long) value.precision() - value.scale() + scale;
+            if (needed > precision) {
+                throw new IllegalArgumentException(
+                        "Decimal parameter " + value + " does not fit decimal(" + precision + ", "
+                                + scale + "): it needs " + needed + " digits");
+            }
+        }
+        if (value.signum() != 0 && (long) value.scale() - scale >= value.precision()) {
+            throw new IllegalArgumentException(
+                    "Decimal parameter " + value + " has more fractional digits than the scale "
+                            + scale + " of decimal(" + precision + ", " + scale + ")");
+        }
+        BigDecimal rescaled;
+        try {
+            rescaled = value.setScale(scale, RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException(
+                    "Decimal parameter " + value + " has more fractional digits than the scale "
+                            + scale + " of decimal(" + precision + ", " + scale + ")",
+                    e);
+        }
+        if (rescaled.precision() > precision) {
+            throw new IllegalArgumentException(
+                    "Decimal parameter " + value + " does not fit decimal(" + precision + ", "
+                            + scale + "): it needs " + rescaled.precision() + " digits");
+        }
+        return rescaled;
     }
 
     /**
@@ -1461,6 +1568,47 @@ public class SpiceClient implements AutoCloseable {
     }
 
     /**
+     * Converts a duration to its count of {@code unit}. Works from whole
+     * seconds, so a duration that fits the unit is never routed through
+     * nanoseconds, which cover only about 292 years. A part finer than the
+     * unit is dropped toward zero, except that {@code SECOND} keeps
+     * {@link Duration#getSeconds()}, which rounds a negative duration down.
+     *
+     * @throws IllegalArgumentException if the duration does not fit in a
+     *                                  64-bit count of {@code unit}
+     */
+    static long toDurationValue(Duration duration, TimeUnit unit) {
+        long seconds = duration.getSeconds();
+        long nanos = duration.getNano(); // always 0..999_999_999
+        if (seconds < 0 && nanos > 0) {
+            // Borrow one second so both parts carry the same sign: the
+            // division below then truncates toward zero, and the most
+            // negative values do not overflow early.
+            seconds += 1;
+            nanos -= 1_000_000_000L;
+        }
+        try {
+            switch (unit) {
+                case SECOND:
+                    return duration.getSeconds();
+                case MILLISECOND:
+                    return Math.addExact(Math.multiplyExact(seconds, 1_000L), nanos / 1_000_000L);
+                case NANOSECOND:
+                    return Math.addExact(Math.multiplyExact(seconds, 1_000_000_000L), nanos);
+                case MICROSECOND:
+                default:
+                    return Math.addExact(Math.multiplyExact(seconds, 1_000_000L), nanos / 1_000L);
+            }
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("Duration " + duration + " is out of range for unit " + unit
+                    + (unit == TimeUnit.NANOSECOND
+                            ? " (nanosecond durations cover about 292 years either side of zero)"
+                            : ""),
+                    e);
+        }
+    }
+
+    /**
      * Checks whether the Spice runtime is healthy by calling {@code /health}.
      *
      * <p>
@@ -1508,7 +1656,7 @@ public class SpiceClient implements AutoCloseable {
     private boolean probe(String path, String expectedBody, boolean authenticate) {
         try {
             HttpRequest request = buildProbeRequest(this.httpAddress, path,
-                    authenticate ? this.apiKey : null);
+                    authenticate ? this.apiKey : null, userAgentString());
 
             HttpResponse<String> response = httpClient().send(request,
                     HttpResponse.BodyHandlers.ofString());
@@ -1533,6 +1681,10 @@ public class SpiceClient implements AutoCloseable {
         }
     }
 
+    private String userAgentString() {
+        return Strings.isNullOrEmpty(userAgent) ? Config.getUserAgent() : userAgent + " " + Config.getUserAgent();
+    }
+
     /**
      * Builds a GET request against a runtime endpoint.
      *
@@ -1544,12 +1696,18 @@ public class SpiceClient implements AutoCloseable {
      */
     static HttpRequest buildProbeRequest(URI httpAddress, String path, String apiKey)
             throws URISyntaxException {
+        return buildProbeRequest(httpAddress, path, apiKey, Config.getUserAgent());
+    }
+
+    static HttpRequest buildProbeRequest(URI httpAddress, String path, String apiKey, String userAgent)
+            throws URISyntaxException {
         // Resolve rather than concatenate: a base address with a trailing slash
         // would otherwise produce "http://host:8090//v1/ready".
         URI uri = httpAddress.resolve(path.startsWith("/") ? path : "/" + path);
 
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(uri)
+                .header("User-Agent", userAgent)
                 .header("X-Spice-User-Agent", Config.getUserAgent())
                 .GET();
 
@@ -1578,7 +1736,7 @@ public class SpiceClient implements AutoCloseable {
     public List<ConnectionDetails> runtimeStatus() throws ExecutionException {
         logger.debug("Fetching runtime status");
         try {
-            HttpRequest request = buildProbeRequest(this.httpAddress, "/v1/status", this.apiKey);
+            HttpRequest request = buildProbeRequest(this.httpAddress, "/v1/status", this.apiKey, userAgentString());
 
             HttpResponse<String> response = httpClient().send(request,
                     HttpResponse.BodyHandlers.ofString());
@@ -1692,6 +1850,7 @@ public class SpiceClient implements AutoCloseable {
                     .uri(uri)
                     .timeout(HTTP_REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
+                    .header("User-Agent", userAgentString())
                     .header("X-Spice-User-Agent", Config.getUserAgent());
             if (!Strings.isNullOrEmpty(this.apiKey)) {
                 builder = builder.header("X-API-Key", this.apiKey);
@@ -1754,18 +1913,27 @@ public class SpiceClient implements AutoCloseable {
      * @param dataset        the name of the dataset to refresh
      * @param refreshOptions the refresh options to use when refreshing the dataset
      * @throws ExecutionException if there is an error refreshing the dataset
+     * @throws IllegalArgumentException if dataset is empty, {@code .} or
+     *                                  {@code ..}, contains {@code /},
+     *                                  {@code \} or {@code %}, or is not
+     *                                  valid Unicode
      */
     public void refreshDataset(String dataset, RefreshOptions refreshOptions) throws ExecutionException {
         if (Strings.isNullOrEmpty(dataset)) {
             throw new IllegalArgumentException("No dataset name provided");
         }
+        // dataset is caller input placed in the request path: encode it as exactly
+        // one segment so it cannot redirect this authenticated request elsewhere.
+        String datasetSegment = encodePathSegment(dataset);
 
         logger.debug("Refreshing dataset: {}", dataset);
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
-                    .uri(new URI(String.format("%s/v1/datasets/%s/acceleration/refresh", this.httpAddress, dataset)))
+                    .uri(new URI(String.format("%s/v1/datasets/%s/acceleration/refresh",
+                            this.httpAddress.toString().replaceAll("/+$", ""), datasetSegment)))
                     .timeout(HTTP_REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
+                    .header("User-Agent", userAgentString())
                     .header("X-Spice-User-Agent", Config.getUserAgent());
             if (!Strings.isNullOrEmpty(this.apiKey)) {
                 builder = builder.header("X-API-Key", this.apiKey);
@@ -1982,6 +2150,7 @@ public class SpiceClient implements AutoCloseable {
                     // runtime that accepts the connection but never responds cannot hang
                     // this call forever.
                     .timeout(HTTP_REQUEST_TIMEOUT)
+                    .header("User-Agent", userAgentString())
                     .header("X-Spice-User-Agent", Config.getUserAgent())
                     .GET();
             if (!Strings.isNullOrEmpty(this.apiKey)) {
@@ -2106,6 +2275,7 @@ public class SpiceClient implements AutoCloseable {
                     .uri(uri)
                     .timeout(HTTP_REQUEST_TIMEOUT)
                     .header("Accept", "application/json")
+                    .header("User-Agent", userAgentString())
                     .header("X-Spice-User-Agent", Config.getUserAgent())
                     .POST(HttpRequest.BodyPublishers.ofString("{}"));
             if (!Strings.isNullOrEmpty(this.apiKey)) {
@@ -2245,6 +2415,40 @@ public class SpiceClient implements AutoCloseable {
     }
 
     /**
+     * Percent-encodes caller input for use as exactly one URL path segment, so
+     * it cannot add segments, end the path ({@code ?}, {@code #}), or step to
+     * another route ({@code .}, {@code ..}).
+     *
+     * <p>
+     * Separators are rejected rather than encoded: a server or proxy that
+     * decodes the path before routing turns {@code %2F} back into {@code /}.
+     * {@code %} is rejected too, so a second decode cannot produce one.
+     *
+     * @param segment the raw segment value
+     * @return the encoded segment
+     * @throws IllegalArgumentException if segment is {@code .} or {@code ..},
+     *                                  contains {@code /}, {@code \} or
+     *                                  {@code %}, or is not valid Unicode
+     */
+    static String encodePathSegment(String segment) {
+        if (".".equals(segment) || "..".equals(segment)) {
+            throw new IllegalArgumentException("\"" + segment + "\" is not a valid name");
+        }
+        if (segment.indexOf('/') >= 0 || segment.indexOf('\\') >= 0 || segment.indexOf('%') >= 0) {
+            throw new IllegalArgumentException(
+                    "\"" + segment + "\" is not a valid name: '/', '\\' and '%' are not allowed");
+        }
+        // An unpaired surrogate has no UTF-8 encoding, and URLEncoder would silently
+        // send '?' in its place, naming a different dataset.
+        if (!StandardCharsets.UTF_8.newEncoder().canEncode(segment)) {
+            throw new IllegalArgumentException("Name is not valid Unicode (it contains an unpaired surrogate)");
+        }
+        // URLEncoder targets form bodies, where a space becomes "+"; a path needs
+        // %20. A literal "+" is already encoded as %2B, so only spaces change here.
+        return URLEncoder.encode(segment, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    /**
      * Reports whether {@code value} has the canonical UUID shape: 36 characters,
      * hexadecimal digits throughout except literal {@code -} at positions 8, 13,
      * 18, and 23.
@@ -2352,6 +2556,7 @@ public class SpiceClient implements AutoCloseable {
                     .timeout(HTTP_REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
                     .header("Accept", accept)
+                    .header("User-Agent", userAgentString())
                     .header("X-Spice-User-Agent", Config.getUserAgent())
                     .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(request)));
             if (!Strings.isNullOrEmpty(this.apiKey)) {
