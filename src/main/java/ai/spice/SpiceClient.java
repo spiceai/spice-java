@@ -1929,8 +1929,8 @@ public class SpiceClient implements AutoCloseable {
         logger.debug("Refreshing dataset: {}", dataset);
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
-                    .uri(new URI(String.format("%s/v1/datasets/%s/acceleration/refresh", this.httpAddress,
-                            datasetSegment)))
+                    .uri(new URI(String.format("%s/v1/datasets/%s/acceleration/refresh",
+                            this.httpAddress.toString().replaceAll("/+$", ""), datasetSegment)))
                     .timeout(HTTP_REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
                     .header("User-Agent", userAgentString())
