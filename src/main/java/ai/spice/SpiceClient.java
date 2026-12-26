@@ -1571,9 +1571,11 @@ public class SpiceClient implements AutoCloseable {
     }
 
     /**
-     * Converts a duration to its count of {@code unit}, dropping any finer
-     * part. Works from whole seconds, so a duration that fits the unit is
-     * never routed through nanoseconds, which cover only about 292 years.
+     * Converts a duration to its count of {@code unit}. Works from whole
+     * seconds, so a duration that fits the unit is never routed through
+     * nanoseconds, which cover only about 292 years. A part finer than the
+     * unit is dropped toward zero, except that {@code SECOND} keeps
+     * {@link Duration#getSeconds()}, which rounds a negative duration down.
      *
      * @throws IllegalArgumentException if the duration does not fit in a
      *                                  64-bit count of {@code unit}
