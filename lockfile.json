@@ -25535,7 +25535,7 @@
       "version": "0.8.1",
       "type": "pom",
       "checksumAlgorithm": "SHA-256",
-      "checksum": "d7d7787ef5ceaac1715d2ef7c0e2c25fd6aa658b711c2db4d00acb148003ede7"
+      "checksum": "984729c8ee4ad6241b9468727b83fe8751411a84d40c19713abe39a4389e50f5"
     },
     "pkg:maven/aopalliance/aopalliance@1.0": {
       "groupId": "aopalliance",

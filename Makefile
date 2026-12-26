@@ -3,16 +3,16 @@ all: build
 
 .PHONY: build
 build:
-	mvn clean compile
+	./mvnw clean compile
 
 .PHONY: test
 test:
-	_JAVA_OPTIONS="--add-opens=java.base/java.nio=ALL-UNNAMED" mvn test
+	_JAVA_OPTIONS="--add-opens=java.base/java.nio=ALL-UNNAMED" ./mvnw test
 
 .PHONY: install
 install:
-	mvn clean install -DskipTests=true -Dgpg.skip
+	./mvnw clean install -DskipTests=true -Dgpg.skip
 
 .PHONY: publish
 publish:
-	mvn --settings settings.xml -Dmaven.test.skip=true deploy
+	./mvnw --settings settings.xml -Dmaven.test.skip=true deploy
