@@ -18,8 +18,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        mvnw: [./mvnw]
         include:
+          - os: ubuntu-latest
+            mvnw: ./mvnw
+          - os: macos-latest
+            mvnw: ./mvnw
           # --% stops PowerShell parsing, so it does not split -Dgpg.skip into "-Dgpg" and ".skip"
           - os: windows-latest
             mvnw: .\mvnw.cmd --%
