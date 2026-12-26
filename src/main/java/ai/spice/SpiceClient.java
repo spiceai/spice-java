@@ -130,6 +130,7 @@ import com.github.rholder.retry.StopStrategies;
 import com.github.rholder.retry.WaitStrategies;
 import com.google.common.base.Strings;
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -151,7 +152,9 @@ public class SpiceClient implements AutoCloseable {
     private static final long BYTES_PER_MB = 1024L * 1024L;
 
     // Cached Gson instance for JSON serialization (thread-safe)
-    private static final Gson GSON = new Gson();
+    private static final Gson GSON = new GsonBuilder()
+            .setObjectToNumberStrategy(JsonNumbers.EXACT_INTEGERS)
+            .create();
 
     // Cap for large dataset results and metadata (~2 GiB, max safe signed-int value)
     private static final int MAX_INBOUND_MESSAGE_SIZE = Integer.MAX_VALUE;

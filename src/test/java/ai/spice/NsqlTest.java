@@ -118,7 +118,7 @@ public class NsqlTest extends TestCase {
                 + "  {\"name\":\"id\",\"data_type\":\"Int64\",\"nullable\":false},"
                 + "  {\"name\":\"ts\",\"data_type\":{\"Timestamp\":[\"Nanosecond\",null]},\"nullable\":true}"
                 + "]},"
-                + "\"data\":[{\"id\":1,\"ts\":\"2024-01-01T00:00:00\"}]"
+                + "\"data\":[{\"id\":9007199254740993,\"ts\":\"2024-01-01T00:00:00\"}]"
                 + "}";
 
         SpiceClient client = newClient(null);
@@ -140,7 +140,7 @@ public class NsqlTest extends TestCase {
         assertEquals("{\"Timestamp\":[\"Nanosecond\",null]}", response.getSchema().getFields().get(1)
                 .getDataType().toString());
         assertEquals(1, response.getData().size());
-        assertEquals(Double.valueOf(1.0), response.getData().get(0).get("id"));
+        assertEquals(Long.valueOf(9007199254740993L), response.getData().get(0).get("id"));
     }
 
     public void testNsqlSendsApiKey() throws Exception {
