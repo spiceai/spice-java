@@ -32,7 +32,7 @@ jobs:
       - name: Run soak
         env:
           SPICE_SOAK_SECONDS: "1800"
-        run: mvn test -B -Dtest=SoakTest -DfailIfNoTests=true
+        run: ./mvnw test -B -Dtest=SoakTest -DfailIfNoTests=true
 
       - name: Upload runtime log
         if: always()
@@ -63,7 +63,7 @@ jobs:
       - name: Run benchmarks
         env:
           BENCH_JSON: ${{ github.workspace }}/bench.json
-        run: mvn test -B -Dtest=PerfBenchmarkTest -DfailIfNoTests=true -Djacoco.skip=true
+        run: ./mvnw test -B -Dtest=PerfBenchmarkTest -DfailIfNoTests=true -Djacoco.skip=true
 
       # Pinned to a full commit SHA (v1.22.1): this third-party action receives
       # a repository-write token, so a mutable tag reference is not acceptable.

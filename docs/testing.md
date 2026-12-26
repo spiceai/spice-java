@@ -25,20 +25,20 @@ make test
 spice init qs && cd qs && spice run   # add the taxi_trips quickstart dataset
 
 # Chaos e2e (manages its own spiced processes; needs the spice CLI installed)
-SPICE_E2E_CHAOS=1 mvn test -Dtest=ChaosE2ETest
+SPICE_E2E_CHAOS=1 ./mvnw test -Dtest=ChaosE2ETest
 
 # Soak (against a running quickstart runtime; duration in seconds)
-SPICE_SOAK_SECONDS=120 mvn test -Dtest=SoakTest
+SPICE_SOAK_SECONDS=120 ./mvnw test -Dtest=SoakTest
 
 # Benchmarks with JSON output for trend tooling
-BENCH_JSON=/tmp/bench.json mvn test -Dtest=PerfBenchmarkTest
+BENCH_JSON=/tmp/bench.json ./mvnw test -Dtest=PerfBenchmarkTest
 
 # API compatibility vs the last release
-mvn package -DskipTests -Dgpg.skip japicmp:cmp
+./mvnw package -DskipTests -Dgpg.skip japicmp:cmp
 
 # Outside-consumer TLS smoke (installs this checkout, then depends on it)
-mvn install -DskipTests -Dgpg.skip
-SPICEAI_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout) \
+./mvnw install -DskipTests -Dgpg.skip
+SPICEAI_VERSION=$(./mvnw help:evaluate -Dexpression=project.version -q -DforceStdout) \
   bash ci/consumer-tls-smoke/run.sh
 ```
 
