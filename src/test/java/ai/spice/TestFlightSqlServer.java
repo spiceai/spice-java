@@ -46,6 +46,7 @@ import org.apache.arrow.flight.FlightDescriptor;
 import org.apache.arrow.flight.FlightEndpoint;
 import org.apache.arrow.flight.FlightInfo;
 import org.apache.arrow.flight.FlightServer;
+import org.apache.arrow.flight.FlightServerMiddleware;
 import org.apache.arrow.flight.FlightStream;
 import org.apache.arrow.flight.Location;
 import org.apache.arrow.flight.PutResult;
@@ -94,6 +95,9 @@ final class TestFlightSqlServer implements AutoCloseable {
 
     /** Authorization headers seen by a server started with {@link #withStaticApiKey}. */
     final List<String> authorizationHeaders = java.util.Collections.synchronizedList(new ArrayList<>());
+
+    /** The user-agent header of every call the server received. */
+    final List<String> userAgents = java.util.Collections.synchronizedList(new ArrayList<>());
 
     /** When set, a {@link #withStaticApiKey} server rejects every call, as if the key were revoked. */
     volatile boolean staticApiKeyRevoked;
@@ -215,6 +219,22 @@ final class TestFlightSqlServer implements AutoCloseable {
                 return () -> "api-key";
             });
         }
+        builder.middleware(FlightServerMiddleware.Key.of("user-agent"), (info, headers, context) -> {
+            userAgents.add(String.valueOf(headers.get("user-agent")));
+            return new FlightServerMiddleware() {
+                @Override
+                public void onBeforeSendingHeaders(CallHeaders outgoingHeaders) {
+                }
+
+                @Override
+                public void onCallCompleted(CallStatus status) {
+                }
+
+                @Override
+                public void onCallErrored(Throwable err) {
+                }
+            };
+        });
         this.server = builder.build();
         this.server.start();
     }
