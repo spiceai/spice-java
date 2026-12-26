@@ -603,7 +603,9 @@ public class SpiceClient implements AutoCloseable {
                 .keepAliveTimeout(KEEPALIVE_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
                 .keepAliveWithoutCalls(true)
                 .maxInboundMessageSize(MAX_INBOUND_MESSAGE_SIZE)
-                .maxInboundMetadataSize(MAX_INBOUND_METADATA_SIZE);
+                .maxInboundMetadataSize(MAX_INBOUND_METADATA_SIZE)
+                // gRPC drops a user-agent set as call metadata; the channel option is the one it sends.
+                .userAgent(userAgentString());
         ManagedChannel channel = channelBuilder.build();
 
         try {
@@ -615,14 +617,6 @@ public class SpiceClient implements AutoCloseable {
             } else {
                 // prepare additional headers to insert into Flight requests
                 Map<String, String> headers = new HashMap<>();
-                String uaString;
-                if (Strings.isNullOrEmpty(userAgent)) {
-                    uaString = Config.getUserAgent();
-                } else {
-                    // Prepend the user-supplied user agent string with the Spice.ai user agent
-                    uaString = userAgent + " " + Config.getUserAgent();
-                }
-                headers.put("User-Agent", uaString);
 
                 if (usesBearerAuth()) {
                     // Spice OSS runtimes secured with an API key accept only a Bearer
@@ -1635,7 +1629,7 @@ public class SpiceClient implements AutoCloseable {
     private boolean probe(String path, String expectedBody, boolean authenticate) {
         try {
             HttpRequest request = buildProbeRequest(this.httpAddress, path,
-                    authenticate ? this.apiKey : null);
+                    authenticate ? this.apiKey : null, userAgentString());
 
             HttpResponse<String> response = httpClient().send(request,
                     HttpResponse.BodyHandlers.ofString());
@@ -1660,6 +1654,10 @@ public class SpiceClient implements AutoCloseable {
         }
     }
 
+    private String userAgentString() {
+        return Strings.isNullOrEmpty(userAgent) ? Config.getUserAgent() : userAgent + " " + Config.getUserAgent();
+    }
+
     /**
      * Builds a GET request against a runtime endpoint.
      *
@@ -1671,12 +1669,18 @@ public class SpiceClient implements AutoCloseable {
      */
     static HttpRequest buildProbeRequest(URI httpAddress, String path, String apiKey)
             throws URISyntaxException {
+        return buildProbeRequest(httpAddress, path, apiKey, Config.getUserAgent());
+    }
+
+    static HttpRequest buildProbeRequest(URI httpAddress, String path, String apiKey, String userAgent)
+            throws URISyntaxException {
         // Resolve rather than concatenate: a base address with a trailing slash
         // would otherwise produce "http://host:8090//v1/ready".
         URI uri = httpAddress.resolve(path.startsWith("/") ? path : "/" + path);
 
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(uri)
+                .header("User-Agent", userAgent)
                 .header("X-Spice-User-Agent", Config.getUserAgent())
                 .GET();
 
@@ -1705,7 +1709,7 @@ public class SpiceClient implements AutoCloseable {
     public List<ConnectionDetails> runtimeStatus() throws ExecutionException {
         logger.debug("Fetching runtime status");
         try {
-            HttpRequest request = buildProbeRequest(this.httpAddress, "/v1/status", this.apiKey);
+            HttpRequest request = buildProbeRequest(this.httpAddress, "/v1/status", this.apiKey, userAgentString());
 
             HttpResponse<String> response = httpClient().send(request,
                     HttpResponse.BodyHandlers.ofString());
@@ -1819,6 +1823,7 @@ public class SpiceClient implements AutoCloseable {
                     .uri(uri)
                     .timeout(HTTP_REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
+                    .header("User-Agent", userAgentString())
                     .header("X-Spice-User-Agent", Config.getUserAgent());
             if (!Strings.isNullOrEmpty(this.apiKey)) {
                 builder = builder.header("X-API-Key", this.apiKey);
@@ -1901,6 +1906,7 @@ public class SpiceClient implements AutoCloseable {
                             datasetSegment)))
                     .timeout(HTTP_REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
+                    .header("User-Agent", userAgentString())
                     .header("X-Spice-User-Agent", Config.getUserAgent());
             if (!Strings.isNullOrEmpty(this.apiKey)) {
                 builder = builder.header("X-API-Key", this.apiKey);
@@ -2117,6 +2123,7 @@ public class SpiceClient implements AutoCloseable {
                     // runtime that accepts the connection but never responds cannot hang
                     // this call forever.
                     .timeout(HTTP_REQUEST_TIMEOUT)
+                    .header("User-Agent", userAgentString())
                     .header("X-Spice-User-Agent", Config.getUserAgent())
                     .GET();
             if (!Strings.isNullOrEmpty(this.apiKey)) {
@@ -2241,6 +2248,7 @@ public class SpiceClient implements AutoCloseable {
                     .uri(uri)
                     .timeout(HTTP_REQUEST_TIMEOUT)
                     .header("Accept", "application/json")
+                    .header("User-Agent", userAgentString())
                     .header("X-Spice-User-Agent", Config.getUserAgent())
                     .POST(HttpRequest.BodyPublishers.ofString("{}"));
             if (!Strings.isNullOrEmpty(this.apiKey)) {
@@ -2521,6 +2529,7 @@ public class SpiceClient implements AutoCloseable {
                     .timeout(HTTP_REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
                     .header("Accept", accept)
+                    .header("User-Agent", userAgentString())
                     .header("X-Spice-User-Agent", Config.getUserAgent())
                     .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(request)));
             if (!Strings.isNullOrEmpty(this.apiKey)) {
