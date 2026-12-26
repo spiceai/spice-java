@@ -33,7 +33,7 @@ Pre-built jars are available from a public [maven](https://mvnrepository.com/art
 ./mvnw package -Dmaven.test.skip=true
 ```
 
-`./mvnw` downloads Maven 3.9.16 on first use. It needs a JDK (set `JAVA_HOME`) and the `unzip` command. On Windows, run `mvnw.cmd` instead.
+`./mvnw` downloads Maven 3.9.16 on first use. It needs a JDK: set `JAVA_HOME`, or put `java` on the `PATH`. On Windows, run `mvnw.cmd` instead.
 
 ## Supported Java Versions
 
