@@ -468,6 +468,11 @@ for (SearchMatch match : response.getResults()) {
 }
 ```
 
+Values in `getPrimaryKey()`, `getData()`, `getMetadata()`, and `getMatches()` are decoded
+from JSON. An integer is a `Long` (a `BigInteger` when it is outside the `long` range), so
+a 64-bit key is exact; any other number is a `Double`. Read one with
+`((Number) value).longValue()`. `NsqlResponse.getData()` follows the same rule.
+
 ### Natural Language to SQL (Nsql)
 
 Use `nsql()` to have the runtime's configured LLM translate a natural-language question

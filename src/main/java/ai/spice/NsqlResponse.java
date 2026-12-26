@@ -77,7 +77,9 @@ public class NsqlResponse {
     /**
      * The rows, each keyed by column name. Values are decoded from JSON, so
      * they carry JSON's types rather than the Arrow types named in {@link
-     * #getSchema()} — numbers arrive as {@code Double}. Use {@link
+     * #getSchema()} — an integer arrives as a {@code Long} (a {@code
+     * BigInteger} outside the {@code long} range) and any other number as a
+     * {@code Double}. Use {@link
      * SpiceClient#nsqlGenerateSql(NsqlRequest)} with {@code query} or {@code
      * queryWithParams} when Arrow-typed results matter.
      *

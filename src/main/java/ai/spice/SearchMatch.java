@@ -44,6 +44,11 @@ import com.google.gson.annotations.SerializedName;
  * from a match that has none. Unlike that wire shape, the getters below
  * return an empty map rather than {@code null} in that case, so callers never
  * need a null check.
+ *
+ * <p>
+ * Values are decoded from JSON: an integer is a {@code Long} (a {@code
+ * BigInteger} outside the {@code long} range), any other number a {@code
+ * Double}.
  */
 public class SearchMatch {
 
