@@ -1424,25 +1424,8 @@ public class SpiceClient implements AutoCloseable {
             }
             // Duration vector
             else if (vector instanceof DurationVector) {
-                Duration duration = (Duration) value;
-                ArrowType.Duration durationType = (ArrowType.Duration) type;
-                long durationValue;
-                switch (durationType.getUnit()) {
-                    case SECOND:
-                        durationValue = duration.getSeconds();
-                        break;
-                    case MILLISECOND:
-                        durationValue = duration.toMillis();
-                        break;
-                    case MICROSECOND:
-                        durationValue = duration.toNanos() / 1_000;
-                        break;
-                    case NANOSECOND:
-                        durationValue = duration.toNanos();
-                        break;
-                    default:
-                        durationValue = duration.toNanos() / 1_000; // Default to microseconds
-                }
+                long durationValue = toDurationValue((Duration) value,
+                        ((ArrowType.Duration) type).getUnit());
                 ((DurationVector) vector).setSafe(index, durationValue);
             }
             // Decimal vector
@@ -1582,6 +1565,45 @@ public class SpiceClient implements AutoCloseable {
             throw new IllegalArgumentException("Timestamp " + value + " is out of range for unit " + unit
                     + (unit == TimeUnit.NANOSECOND
                             ? " (nanosecond timestamps cover 1677-09-21T00:12:43.145224192Z to 2262-04-11T23:47:16.854775807Z)"
+                            : ""),
+                    e);
+        }
+    }
+
+    /**
+     * Converts a duration to its count of {@code unit}, dropping any finer
+     * part. Works from whole seconds, so a duration that fits the unit is
+     * never routed through nanoseconds, which cover only about 292 years.
+     *
+     * @throws IllegalArgumentException if the duration does not fit in a
+     *                                  64-bit count of {@code unit}
+     */
+    static long toDurationValue(Duration duration, TimeUnit unit) {
+        long seconds = duration.getSeconds();
+        long nanos = duration.getNano(); // always 0..999_999_999
+        if (seconds < 0 && nanos > 0) {
+            // Borrow one second so both parts carry the same sign: the
+            // division below then truncates toward zero, and the most
+            // negative values do not overflow early.
+            seconds += 1;
+            nanos -= 1_000_000_000L;
+        }
+        try {
+            switch (unit) {
+                case SECOND:
+                    return duration.getSeconds();
+                case MILLISECOND:
+                    return Math.addExact(Math.multiplyExact(seconds, 1_000L), nanos / 1_000_000L);
+                case NANOSECOND:
+                    return Math.addExact(Math.multiplyExact(seconds, 1_000_000_000L), nanos);
+                case MICROSECOND:
+                default:
+                    return Math.addExact(Math.multiplyExact(seconds, 1_000_000L), nanos / 1_000L);
+            }
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("Duration " + duration + " is out of range for unit " + unit
+                    + (unit == TimeUnit.NANOSECOND
+                            ? " (nanosecond durations cover about 292 years either side of zero)"
                             : ""),
                     e);
         }
