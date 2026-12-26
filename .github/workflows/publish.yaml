@@ -30,7 +30,7 @@ jobs:
 
       - name: Verify version consistency
         run: |
-          POM_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
+          POM_VERSION=$(./mvnw help:evaluate -Dexpression=project.version -q -DforceStdout)
           JAVA_VERSION=$(grep -oP 'SPICE_JAVA_VERSION = "\K[^"]+' src/main/java/ai/spice/Version.java)
           echo "pom.xml version: $POM_VERSION"
           echo "Version.java version: $JAVA_VERSION"
@@ -40,7 +40,7 @@ jobs:
           fi
           # The japicmp gate must compare against the previous release, never
           # the one being published (a self-comparison is vacuous).
-          JAPICMP_OLD=$(mvn help:evaluate -Dexpression=japicmp.oldVersion -q -DforceStdout)
+          JAPICMP_OLD=$(./mvnw help:evaluate -Dexpression=japicmp.oldVersion -q -DforceStdout)
           echo "japicmp.oldVersion: $JAPICMP_OLD"
           if [ "$JAPICMP_OLD" = "$POM_VERSION" ]; then
             echo "ERROR: japicmp.oldVersion equals the version being released; bump it to the previous release"
