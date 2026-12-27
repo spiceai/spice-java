@@ -1723,11 +1723,22 @@ public class SpiceClient implements AutoCloseable {
         return buildProbeRequest(httpAddress, path, apiKey, Config.getUserAgent());
     }
 
+    /**
+     * Returns the URI of a runtime endpoint: the HTTP address, with any path it
+     * carries, followed by {@code path}.
+     */
+    static URI endpoint(URI httpAddress, String path) throws URISyntaxException {
+        if (httpAddress.getScheme() == null || httpAddress.getHost() == null) {
+            throw new URISyntaxException(httpAddress.toString(), "The HTTP address needs a scheme and a host");
+        }
+        String prefix = httpAddress.getRawPath() == null ? "" : httpAddress.getRawPath().replaceAll("/+$", "");
+        return new URI(httpAddress.getScheme() + "://" + httpAddress.getRawAuthority() + prefix
+                + (path.startsWith("/") ? path : "/" + path));
+    }
+
     static HttpRequest buildProbeRequest(URI httpAddress, String path, String apiKey, String userAgent)
             throws URISyntaxException {
-        // Resolve rather than concatenate: a base address with a trailing slash
-        // would otherwise produce "http://host:8090//v1/ready".
-        URI uri = httpAddress.resolve(path.startsWith("/") ? path : "/" + path);
+        URI uri = endpoint(httpAddress, path);
 
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(uri)
@@ -1867,9 +1878,7 @@ public class SpiceClient implements AutoCloseable {
 
         logger.debug("Performing search: {}", request.getText());
         try {
-            // Resolve rather than concatenate: a base address with a trailing slash
-            // would otherwise produce "http://host:8090//v1/search".
-            URI uri = this.httpAddress.resolve("/v1/search");
+            URI uri = endpoint(this.httpAddress, "/v1/search");
             HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(uri)
                     .timeout(HTTP_REQUEST_TIMEOUT)
@@ -1953,8 +1962,7 @@ public class SpiceClient implements AutoCloseable {
         logger.debug("Refreshing dataset: {}", dataset);
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
-                    .uri(new URI(String.format("%s/v1/datasets/%s/acceleration/refresh",
-                            this.httpAddress.toString().replaceAll("/+$", ""), datasetSegment)))
+                    .uri(endpoint(this.httpAddress, "/v1/datasets/" + datasetSegment + "/acceleration/refresh"))
                     .timeout(HTTP_REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
                     .header("User-Agent", userAgentString())
@@ -2165,9 +2173,7 @@ public class SpiceClient implements AutoCloseable {
     public List<ActiveQuery> listActiveQueries() throws ExecutionException {
         logger.debug("Listing active queries");
         try {
-            // Resolve rather than concatenate: a base address with a trailing slash
-            // would otherwise produce "http://host:8090//v1/sql/active".
-            URI uri = this.httpAddress.resolve("/v1/sql/active");
+            URI uri = endpoint(this.httpAddress, "/v1/sql/active");
             HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(uri)
                     // Bound the same way cancelActiveQuery and refreshDataset are, so a
@@ -2292,9 +2298,7 @@ public class SpiceClient implements AutoCloseable {
 
         logger.debug("Cancelling active query: {}", queryId);
         try {
-            // Resolve rather than concatenate: a base address with a trailing slash
-            // would otherwise produce "http://host:8090//v1/sql/.../cancel".
-            URI uri = this.httpAddress.resolve("/v1/sql/" + queryId + "/cancel");
+            URI uri = endpoint(this.httpAddress, "/v1/sql/" + queryId + "/cancel");
             HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(uri)
                     .timeout(HTTP_REQUEST_TIMEOUT)
@@ -2576,7 +2580,7 @@ public class SpiceClient implements AutoCloseable {
         logger.debug("Executing nsql request: {}", request.getQuery());
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
-                    .uri(this.httpAddress.resolve("/v1/nsql"))
+                    .uri(endpoint(this.httpAddress, "/v1/nsql"))
                     .timeout(HTTP_REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
                     .header("Accept", accept)
