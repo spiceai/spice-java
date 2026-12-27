@@ -1704,6 +1704,9 @@ public class SpiceClient implements AutoCloseable {
      * carries, followed by {@code path}.
      */
     static URI endpoint(URI httpAddress, String path) throws URISyntaxException {
+        if (httpAddress.getScheme() == null || httpAddress.getHost() == null) {
+            throw new URISyntaxException(httpAddress.toString(), "The HTTP address needs a scheme and a host");
+        }
         String prefix = httpAddress.getRawPath() == null ? "" : httpAddress.getRawPath().replaceAll("/+$", "");
         return new URI(httpAddress.getScheme() + "://" + httpAddress.getRawAuthority() + prefix
                 + (path.startsWith("/") ? path : "/" + path));

@@ -25,6 +25,7 @@ package ai.spice;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -136,6 +137,17 @@ public class HttpAddressPathPrefixTest extends TestCase {
         assertEquals("http://[::1]:8090/v1/datasets/my%20table/acceleration/refresh",
                 SpiceClient.endpoint(new URI("http://[::1]:8090"), "v1/datasets/my%20table/acceleration/refresh")
                         .toString());
+    }
+
+    public void testEndpointRejectsAnAddressWithoutAHost() throws Exception {
+        for (String address : new String[] {"http:///p", "https:/p", "http:foo", "/rel"}) {
+            try {
+                URI uri = SpiceClient.endpoint(new URI(address), "/v1/search");
+                fail(address + " must be rejected, got " + uri);
+            } catch (URISyntaxException expected) {
+                assertTrue(expected.getMessage().contains("scheme and a host"));
+            }
+        }
     }
 
     public void testHttpMethodsKeepThePathPrefix() throws Exception {
