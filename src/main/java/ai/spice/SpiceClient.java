@@ -1342,26 +1342,28 @@ public class SpiceClient implements AutoCloseable {
         try {
             // Integer vectors - use setSafe for proper validity buffer handling
             if (vector instanceof TinyIntVector) {
-                ((TinyIntVector) vector).setSafe(index, ((Number) value).byteValue());
+                ((TinyIntVector) vector).setSafe(index, (byte) integerInRange(value, Byte.MIN_VALUE, Byte.MAX_VALUE, type));
             } else if (vector instanceof SmallIntVector) {
-                ((SmallIntVector) vector).setSafe(index, ((Number) value).shortValue());
+                ((SmallIntVector) vector).setSafe(index,
+                        (short) integerInRange(value, Short.MIN_VALUE, Short.MAX_VALUE, type));
             } else if (vector instanceof IntVector) {
-                ((IntVector) vector).setSafe(index, ((Number) value).intValue());
+                ((IntVector) vector).setSafe(index,
+                        (int) integerInRange(value, Integer.MIN_VALUE, Integer.MAX_VALUE, type));
             } else if (vector instanceof BigIntVector) {
                 ((BigIntVector) vector).setSafe(index, ((Number) value).longValue());
             }
             // Unsigned integer vectors
             else if (vector instanceof UInt1Vector) {
-                ((UInt1Vector) vector).setSafe(index, ((Number) value).byteValue());
+                ((UInt1Vector) vector).setSafe(index, (byte) integerInRange(value, 0, MAX_UINT8, type));
             } else if (vector instanceof UInt2Vector) {
                 // Convert char to int for UInt2Vector
                 if (value instanceof Character) {
                     ((UInt2Vector) vector).setSafe(index, (int) ((Character) value).charValue());
                 } else {
-                    ((UInt2Vector) vector).setSafe(index, ((Number) value).intValue());
+                    ((UInt2Vector) vector).setSafe(index, (int) integerInRange(value, 0, MAX_UINT16, type));
                 }
             } else if (vector instanceof UInt4Vector) {
-                ((UInt4Vector) vector).setSafe(index, ((Number) value).intValue());
+                ((UInt4Vector) vector).setSafe(index, (int) integerInRange(value, 0, MAX_UINT32, type));
             } else if (vector instanceof UInt8Vector) {
                 ((UInt8Vector) vector).setSafe(index, ((Number) value).longValue());
             }
@@ -1458,6 +1460,28 @@ public class SpiceClient implements AutoCloseable {
                             " to " + vector.getClass().getSimpleName(),
                     e);
         }
+    }
+
+    private static final long MAX_UINT8 = 0xFFL;
+    private static final long MAX_UINT16 = 0xFFFFL;
+    private static final long MAX_UINT32 = 0xFFFF_FFFFL;
+
+    /**
+     * Returns an integer parameter as a long, rejecting a {@code Byte},
+     * {@code Short}, {@code Integer} or {@code Long} outside
+     * {@code min..max}, which narrowing would bind as a different number.
+     *
+     * @throws IllegalArgumentException if the value is out of range
+     */
+    static long integerInRange(Object value, long min, long max, ArrowType type) {
+        long number = ((Number) value).longValue();
+        boolean integral = value instanceof Byte || value instanceof Short || value instanceof Integer
+                || value instanceof Long;
+        if (integral && (number < min || number > max)) {
+            throw new IllegalArgumentException("Integer parameter " + number + " is out of range for " + type
+                    + " (" + min + " to " + max + ")");
+        }
+        return number;
     }
 
     /**
