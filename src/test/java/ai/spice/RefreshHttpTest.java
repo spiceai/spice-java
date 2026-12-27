@@ -253,4 +253,21 @@ public class RefreshHttpTest extends TestCase {
             // expected
         }
     }
+
+    public void testRefreshDatasetKeepsInterruptStatus() throws Exception {
+        try (SpiceClient client = newClient()) {
+            Thread.currentThread().interrupt();
+            try {
+                client.refreshDataset("taxi_trips");
+                fail("Expected ExecutionException");
+            } catch (ExecutionException e) {
+                assertTrue("cause should be the interruption, got " + e.getCause(),
+                        e.getCause() instanceof InterruptedException);
+                assertTrue("refreshDataset must leave the thread interrupted",
+                        Thread.currentThread().isInterrupted());
+            } finally {
+                Thread.interrupted();
+            }
+        }
+    }
 }
