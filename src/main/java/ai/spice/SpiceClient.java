@@ -1998,6 +1998,9 @@ public class SpiceClient implements AutoCloseable {
             logger.error("Cannot connect to Spice runtime at {}: {}", this.httpAddress, err.getMessage());
             throw new ExecutionException(
                     String.format("The Spice runtime is unavailable at %s. Is it running?", this.httpAddress), err);
+        } catch (InterruptedException err) {
+            Thread.currentThread().interrupt();
+            throw new ExecutionException("Interrupted while refreshing dataset", err);
         } catch (Exception err) {
             logger.error("Dataset refresh failed: {}", err.getMessage());
             throw new ExecutionException("Failed to trigger dataset refresh due to error: " + err.toString(), err);
