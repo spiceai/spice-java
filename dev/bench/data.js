@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798186280563,
+  "lastUpdate": 1798359042670,
   "repoUrl": "https://github.com/spiceai/spice-java",
   "entries": {
     "spice-java in-process benchmarks": [
@@ -6000,6 +6000,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "sql() p50",
             "value": 876,
+            "unit": "us"
+          },
+          {
+            "name": "param-root bytes per 100 binds",
+            "value": 3490,
+            "unit": "bytes"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Emma",
+            "username": "spiceemma",
+            "email": "98318442+spiceemma@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "3fc832be7fdba99e5ad6fec95c14bcbf12f6a6ad",
+          "message": "fix: keep the HTTP address's path on every HTTP call (#82)\n\n* fix: keep the HTTP address's path on every HTTP call\n\nisHealthy, isReady, runtimeStatus, search, listActiveQueries,\ncancelActiveQuery and nsql resolved their endpoint against the HTTP address,\nwhich replaces any path the address carries. A runtime served under a path\nprefix got its requests at the root. refreshDataset already kept the path.\nAll of them now build the URI the same way.\n\n* fix: reject an HTTP address without a host when building an endpoint",
+          "timestamp": "2026-12-27T05:44:43Z",
+          "url": "https://github.com/spiceai/spice-java/commit/3fc832be7fdba99e5ad6fec95c14bcbf12f6a6ad"
+        },
+        "date": 1798359042247,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "queryWithParams cached p50",
+            "value": 2186,
+            "unit": "us"
+          },
+          {
+            "name": "queryWithParams uncached p50",
+            "value": 2233,
+            "unit": "us"
+          },
+          {
+            "name": "sql() p50",
+            "value": 750,
             "unit": "us"
           },
           {
