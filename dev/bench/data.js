@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798359042670,
+  "lastUpdate": 1798445578997,
   "repoUrl": "https://github.com/spiceai/spice-java",
   "entries": {
     "spice-java in-process benchmarks": [
@@ -6042,6 +6042,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "sql() p50",
             "value": 750,
+            "unit": "us"
+          },
+          {
+            "name": "param-root bytes per 100 binds",
+            "value": 3490,
+            "unit": "bytes"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Emma",
+            "username": "spiceemma",
+            "email": "98318442+spiceemma@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "04adbe5103a12bb57fe6ff84bcfb54844f92f882",
+          "message": "fix: reject a date parameter outside its Arrow type's range (#84)\n\nA LocalDate beyond the signed 32-bit day count of a date32 (such as LocalDate.MAX used as an open upper bound) was narrowed with an int cast and bound as a different date. A date64 beyond the 64-bit millisecond range surfaced a bare ArithmeticException. Both now throw IllegalArgumentException naming the range.",
+          "timestamp": "2026-12-28T03:59:54Z",
+          "url": "https://github.com/spiceai/spice-java/commit/04adbe5103a12bb57fe6ff84bcfb54844f92f882"
+        },
+        "date": 1798445578264,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "queryWithParams cached p50",
+            "value": 2197,
+            "unit": "us"
+          },
+          {
+            "name": "queryWithParams uncached p50",
+            "value": 2096,
+            "unit": "us"
+          },
+          {
+            "name": "sql() p50",
+            "value": 764,
             "unit": "us"
           },
           {
