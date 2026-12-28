@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.List;
 
 import org.apache.arrow.flight.CallOption;
+import org.apache.arrow.flight.CallStatus;
 import org.apache.arrow.flight.FlightEndpoint;
 import org.apache.arrow.flight.FlightInfo;
 import org.apache.arrow.flight.FlightStream;
@@ -73,9 +74,10 @@ final class FlightInfoReader extends ArrowReader {
                 this.schema = flightInfo.getSchemaOptional()
                         .orElseGet(() -> new Schema(Collections.emptyList()));
             } else {
-                this.currentStream = client.getStream(endpoints.get(0).getTicket(), streamOptions);
+                FlightStream stream = client.getStream(endpoints.get(0).getTicket(), streamOptions);
                 this.nextEndpointIndex = 1;
-                this.schema = currentStream.getSchema();
+                this.schema = awaitSchemaOrClose(stream);
+                this.currentStream = stream;
             }
             ensureInitialized();
         } catch (IOException | RuntimeException e) {
@@ -110,9 +112,10 @@ final class FlightInfoReader extends ArrowReader {
         currentStream = null;
         if (nextEndpointIndex < endpoints.size()) {
             FlightEndpoint endpoint = endpoints.get(nextEndpointIndex++);
-            currentStream = client.getStream(endpoint.getTicket(), streamOptions);
-            if (!schema.equals(currentStream.getSchema())) {
-                Schema streamSchema = currentStream.getSchema();
+            FlightStream stream = client.getStream(endpoint.getTicket(), streamOptions);
+            Schema streamSchema = awaitSchemaOrClose(stream);
+            currentStream = stream;
+            if (!schema.equals(streamSchema)) {
                 closeStreamQuietly(null);
                 throw new IOException(
                         "Endpoint returned inconsistent schema. Expected: " + schema + ", got: " + streamSchema);
@@ -154,6 +157,35 @@ final class FlightInfoReader extends ArrowReader {
             } finally {
                 currentStream = null;
             }
+        }
+    }
+
+    /**
+     * Waits for a stream's schema, closing the stream if it does not arrive.
+     * {@link FlightStream} reports an interrupted wait as a retryable INTERNAL
+     * and clears the interrupt; this reports it as CANCELLED and leaves the
+     * thread interrupted.
+     */
+    static Schema awaitSchemaOrClose(FlightStream stream) {
+        try {
+            return stream.getSchema();
+        } catch (RuntimeException e) {
+            boolean interrupted = e.getCause() instanceof InterruptedException;
+            RuntimeException failure = interrupted
+                    ? CallStatus.CANCELLED
+                            .withDescription("Interrupted while waiting for the query result stream")
+                            .withCause(e.getCause())
+                            .toRuntimeException()
+                    : e;
+            try {
+                stream.close();
+            } catch (Exception closeEx) {
+                failure.addSuppressed(closeEx);
+            }
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            throw failure;
         }
     }
 

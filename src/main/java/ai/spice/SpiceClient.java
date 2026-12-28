@@ -2663,16 +2663,7 @@ public class SpiceClient implements AutoCloseable {
             // concurrent reset()) only on the stream's first next(), outside the
             // retryer. Wait for the schema so it surfaces here and is retried,
             // as FlightInfoReader does for sqlWithParams().
-            try {
-                stream.getSchema();
-            } catch (RuntimeException e) {
-                try {
-                    stream.close();
-                } catch (Exception closeEx) {
-                    e.addSuppressed(closeEx);
-                }
-                throw e;
-            }
+            FlightInfoReader.awaitSchemaOrClose(stream);
             return stream;
         } catch (FlightRuntimeException e) {
             maybeRebuildOnAuthError(e, snapshot);
