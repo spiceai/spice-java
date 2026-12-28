@@ -1393,13 +1393,9 @@ public class SpiceClient implements AutoCloseable {
             }
             // Date vectors
             else if (vector instanceof DateDayVector) {
-                LocalDate date = (LocalDate) value;
-                int daysSinceEpoch = (int) date.toEpochDay();
-                ((DateDayVector) vector).setSafe(index, daysSinceEpoch);
+                ((DateDayVector) vector).setSafe(index, (int) toDateValue((LocalDate) value, DateUnit.DAY));
             } else if (vector instanceof DateMilliVector) {
-                LocalDate date = (LocalDate) value;
-                long millisSinceEpoch = date.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli();
-                ((DateMilliVector) vector).setSafe(index, millisSinceEpoch);
+                ((DateMilliVector) vector).setSafe(index, toDateValue((LocalDate) value, DateUnit.MILLISECOND));
             }
             // Time vectors
             else if (vector instanceof TimeSecVector) {
@@ -1587,6 +1583,30 @@ public class SpiceClient implements AutoCloseable {
                     + (unit == TimeUnit.NANOSECOND
                             ? " (nanosecond timestamps cover 1677-09-21T00:12:43.145224192Z to 2262-04-11T23:47:16.854775807Z)"
                             : ""),
+                    e);
+        }
+    }
+
+    private static final long MILLIS_PER_DAY = 86_400_000L;
+
+    /**
+     * Converts a date to its count of {@code unit} since the Unix epoch: days
+     * for a date32, milliseconds for a date64.
+     *
+     * @throws IllegalArgumentException if the date does not fit in a signed
+     *                                  32-bit count of days, or a signed
+     *                                  64-bit count of milliseconds
+     */
+    static long toDateValue(LocalDate date, DateUnit unit) {
+        try {
+            return unit == DateUnit.DAY
+                    ? Math.toIntExact(date.toEpochDay())
+                    : Math.multiplyExact(date.toEpochDay(), MILLIS_PER_DAY);
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("Date " + date + " is out of range for "
+                    + (unit == DateUnit.DAY
+                            ? "a date32 (-5877641-06-23 to +5881580-07-11)"
+                            : "a date64 (about 292 million years either side of 1970)"),
                     e);
         }
     }
