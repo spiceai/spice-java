@@ -394,14 +394,14 @@ try (SpiceClient client = SpiceClient.builder().build()) {
 
 #### Accelerated dataset refresh
 
-Use `refresh` method to perform [Accelerated Dataset](https://docs.spiceai.org/components/data-accelerators) refresh. See full [dataset refresh example](/src/main/java/ai/spice/example/ExampleDatasetRefreshSpiceOSS.java).
+Use the `refreshDataset` method to perform [Accelerated Dataset](https://docs.spiceai.org/components/data-accelerators) refresh. See full [dataset refresh example](/src/main/java/ai/spice/example/ExampleDatasetRefreshSpiceOSS.java).
 
 ```java
 SpiceClient client = SpiceClient.builder()
     ..
     .build();
 
-client.refresh("taxi_trips")
+client.refreshDataset("taxi_trips");
 
 ```
 

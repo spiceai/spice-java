@@ -1762,6 +1762,7 @@ public class SpiceClient implements AutoCloseable {
 
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(uri)
+                .timeout(HTTP_REQUEST_TIMEOUT)
                 .header("User-Agent", userAgent)
                 .header("X-Spice-User-Agent", Config.getUserAgent())
                 .GET();
