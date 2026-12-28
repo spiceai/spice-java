@@ -24,6 +24,7 @@ package ai.spice;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.net.ConnectException;
 import java.net.URI;
@@ -1350,7 +1351,8 @@ public class SpiceClient implements AutoCloseable {
                 ((IntVector) vector).setSafe(index,
                         (int) integerInRange(value, Integer.MIN_VALUE, Integer.MAX_VALUE, type));
             } else if (vector instanceof BigIntVector) {
-                ((BigIntVector) vector).setSafe(index, ((Number) value).longValue());
+                ((BigIntVector) vector).setSafe(index,
+                        integerInRange(value, Long.MIN_VALUE, Long.MAX_VALUE, type));
             }
             // Unsigned integer vectors
             else if (vector instanceof UInt1Vector) {
@@ -1365,7 +1367,9 @@ public class SpiceClient implements AutoCloseable {
             } else if (vector instanceof UInt4Vector) {
                 ((UInt4Vector) vector).setSafe(index, (int) integerInRange(value, 0, MAX_UINT32, type));
             } else if (vector instanceof UInt8Vector) {
-                ((UInt8Vector) vector).setSafe(index, ((Number) value).longValue());
+                ((UInt8Vector) vector).setSafe(index, value instanceof BigInteger
+                        ? bigIntegerInRange((BigInteger) value, BigInteger.ZERO, MAX_UINT64, type)
+                        : ((Number) value).longValue());
             }
             // Floating point vectors
             else if (vector instanceof Float4Vector) {
@@ -1461,15 +1465,20 @@ public class SpiceClient implements AutoCloseable {
     private static final long MAX_UINT8 = 0xFFL;
     private static final long MAX_UINT16 = 0xFFFFL;
     private static final long MAX_UINT32 = 0xFFFF_FFFFL;
+    private static final BigInteger MAX_UINT64 = BigInteger.ONE.shiftLeft(64).subtract(BigInteger.ONE);
 
     /**
      * Returns an integer parameter as a long, rejecting a {@code Byte},
-     * {@code Short}, {@code Integer} or {@code Long} outside
-     * {@code min..max}, which narrowing would bind as a different number.
+     * {@code Short}, {@code Integer}, {@code Long} or {@code BigInteger}
+     * outside {@code min..max}, which narrowing would bind as a different
+     * number.
      *
      * @throws IllegalArgumentException if the value is out of range
      */
     static long integerInRange(Object value, long min, long max, ArrowType type) {
+        if (value instanceof BigInteger) {
+            return bigIntegerInRange((BigInteger) value, BigInteger.valueOf(min), BigInteger.valueOf(max), type);
+        }
         long number = ((Number) value).longValue();
         boolean integral = value instanceof Byte || value instanceof Short || value instanceof Integer
                 || value instanceof Long;
@@ -1478,6 +1487,20 @@ public class SpiceClient implements AutoCloseable {
                     + " (" + min + " to " + max + ")");
         }
         return number;
+    }
+
+    /**
+     * Returns the low 64 bits of a {@code BigInteger} parameter, which for an
+     * unsigned 64-bit type are its value.
+     *
+     * @throws IllegalArgumentException if the value is outside {@code min..max}
+     */
+    static long bigIntegerInRange(BigInteger value, BigInteger min, BigInteger max, ArrowType type) {
+        if (value.compareTo(min) < 0 || value.compareTo(max) > 0) {
+            throw new IllegalArgumentException("Integer parameter " + value + " is out of range for " + type
+                    + " (" + min + " to " + max + ")");
+        }
+        return value.longValue();
     }
 
     /**
