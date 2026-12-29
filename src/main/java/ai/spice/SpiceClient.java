@@ -134,6 +134,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 
@@ -2022,9 +2023,10 @@ public class SpiceClient implements AutoCloseable {
             }
 
             try {
-                return GSON.fromJson(response.body(), SearchResponse.class);
-            } catch (JsonSyntaxException e) {
-                throw new ExecutionException("The runtime returned a malformed search response", e);
+                return SearchResponse.fromJson(GSON, response.body());
+            } catch (JsonParseException e) {
+                throw new ExecutionException(
+                        "The runtime returned a malformed search response: " + e.getMessage(), e);
             }
         } catch (ExecutionException e) {
             // no need to wrap ExecutionException
