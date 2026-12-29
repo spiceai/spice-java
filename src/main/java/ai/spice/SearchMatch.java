@@ -55,7 +55,7 @@ public class SearchMatch {
     @SerializedName("dataset")
     private String dataset;
 
-    @SerializedName("_score")
+    @SerializedName(value = "_score", alternate = { "score" })
     private double score;
 
     // Spice 2.0 changed each entry to always be an array (a column can
