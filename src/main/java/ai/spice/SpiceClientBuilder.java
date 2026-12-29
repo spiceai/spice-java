@@ -133,13 +133,18 @@ public class SpiceClientBuilder {
     /**
      * Sets the client's custom User-Agent string
      * 
-     * @param userAgent The User-Agent string
+     * @param userAgent The User-Agent string: printable ASCII characters and
+     *                  spaces only
      * @return The current instance of SpiceClientBuilder for method chaining.
+     * @throws IllegalArgumentException if userAgent is null or empty, or
+     *                                  contains a character that cannot be
+     *                                  sent in a header
      */
     public SpiceClientBuilder withUserAgent(String userAgent) {
         if (Strings.isNullOrEmpty(userAgent)) {
             throw new IllegalArgumentException("userAgent can't be null or empty");
         }
+        SpiceClient.checkUserAgent(userAgent);
         this.userAgent = userAgent;
         return this;
     }

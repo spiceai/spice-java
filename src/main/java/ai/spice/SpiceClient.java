@@ -286,6 +286,28 @@ public class SpiceClient implements AutoCloseable {
                 tlsClientKeyFile, tlsRootCertFile, DEFAULT_CHANNEL_COUNT, null, DEFAULT_STATEMENT_CACHE_SIZE);
     }
 
+    /**
+     * Rejects a custom user agent holding a character that cannot be sent in a
+     * header: anything but printable ASCII characters and spaces. A null or
+     * empty value means no custom user agent.
+     *
+     * @throws IllegalArgumentException if userAgent holds such a character
+     */
+    static void checkUserAgent(String userAgent) {
+        if (userAgent == null) {
+            return;
+        }
+        for (int i = 0; i < userAgent.length(); i++) {
+            char c = userAgent.charAt(i);
+            if (c < ' ' || c > '~') {
+                throw new IllegalArgumentException(String.format(
+                        "userAgent contains a character that cannot be sent in a header (U+%04X at index %d). "
+                                + "Use printable ASCII characters and spaces only.",
+                        (int) c, i));
+            }
+        }
+    }
+
     SpiceClient(String appId, String apiKey, URI flightAddress, URI httpAddress, int maxRetries,
             String userAgent, long memoryLimitMB, String tlsClientCertFile, String tlsClientKeyFile,
             String tlsRootCertFile, int channelCount, Duration queryTimeout, int statementCacheSize) {
@@ -293,6 +315,7 @@ public class SpiceClient implements AutoCloseable {
         this.apiKey = apiKey;
         this.maxRetries = maxRetries;
         this.httpAddress = httpAddress;
+        checkUserAgent(userAgent);
         this.userAgent = userAgent;
         this.tlsClientCertFile = tlsClientCertFile;
         this.tlsClientKeyFile = tlsClientKeyFile;
