@@ -40,17 +40,18 @@ public class Config {
     public static final String LOCAL_HTTP_ADDRESS;
 
     static {
-        CLOUD_FLIGHT_ADDRESS = System.getenv("SPICE_FLIGHT_URL") != null ? System.getenv("SPICE_FLIGHT_URL")
-                : "https://flight.spiceai.io:443";
+        CLOUD_FLIGHT_ADDRESS = address("SPICE_FLIGHT_URL", "https://flight.spiceai.io:443");
+        LOCAL_FLIGHT_ADDRESS = address("SPICE_FLIGHT_URL", "http://localhost:50051");
+        CLOUD_HTTP_ADDRESS = address("SPICE_HTTP_URL", "https://data.spiceai.io");
+        LOCAL_HTTP_ADDRESS = address("SPICE_HTTP_URL", "http://localhost:8090");
+    }
 
-        LOCAL_FLIGHT_ADDRESS = System.getenv("SPICE_FLIGHT_URL") != null ? System.getenv("SPICE_FLIGHT_URL")
-                : "http://localhost:50051";
-
-        CLOUD_HTTP_ADDRESS = System.getenv("SPICE_HTTP_URL") != null ? System.getenv("SPICE_HTTP_URL")
-                : "https://data.spiceai.io";
-
-        LOCAL_HTTP_ADDRESS = System.getenv("SPICE_HTTP_URL") != null ? System.getenv("SPICE_HTTP_URL")
-                : "http://localhost:8090";
+    private static String address(String variable, String fallback) {
+        String value = System.getenv(variable);
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+        return value.strip();
     }
 
     /**
