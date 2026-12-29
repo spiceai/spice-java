@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798445578997,
+  "lastUpdate": 1798531928674,
   "repoUrl": "https://github.com/spiceai/spice-java",
   "entries": {
     "spice-java in-process benchmarks": [
@@ -6084,6 +6084,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "sql() p50",
             "value": 764,
+            "unit": "us"
+          },
+          {
+            "name": "param-root bytes per 100 binds",
+            "value": 3490,
+            "unit": "bytes"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Emma",
+            "username": "spiceemma",
+            "email": "98318442+spiceemma@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "e332d2a22e661575635c9df0cbbc5461f10a70f5",
+          "message": "fix: reject a float, double or BigDecimal parameter that is not its Arrow integer type's value (#89)",
+          "timestamp": "2026-12-29T06:07:50Z",
+          "url": "https://github.com/spiceai/spice-java/commit/e332d2a22e661575635c9df0cbbc5461f10a70f5"
+        },
+        "date": 1798531927885,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "queryWithParams cached p50",
+            "value": 3077,
+            "unit": "us"
+          },
+          {
+            "name": "queryWithParams uncached p50",
+            "value": 2953,
+            "unit": "us"
+          },
+          {
+            "name": "sql() p50",
+            "value": 1120,
             "unit": "us"
           },
           {
