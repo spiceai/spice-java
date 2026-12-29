@@ -35,6 +35,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Phaser;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -134,8 +136,12 @@ final class TestFlightSqlServer implements AutoCloseable {
     /** The JSON body of the last SubmitAsyncQuery action, for tests to assert on. */
     volatile JsonObject lastSubmitAsyncQueryRequest;
 
+    private static final long HANDLER_SHUTDOWN_TIMEOUT_SECONDS = 30;
+
     private final BufferAllocator allocator;
     private final FlightServer server;
+    /** The DoGet handlers still running, plus one party for {@link #close()}. */
+    private final Phaser runningDoGets = new Phaser(1);
 
     /** Starts an unauthenticated server on an ephemeral port. */
     TestFlightSqlServer() throws Exception {
@@ -327,6 +333,9 @@ final class TestFlightSqlServer implements AutoCloseable {
     public void close() throws Exception {
         server.shutdown();
         server.awaitTermination();
+        // A DoGet handler outlives its call: gRPC does not wait for it, and it still holds buffers.
+        runningDoGets.awaitAdvanceInterruptibly(runningDoGets.arrive(), HANDLER_SHUTDOWN_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS);
         allocator.close();
     }
 
@@ -374,6 +383,7 @@ final class TestFlightSqlServer implements AutoCloseable {
 
     private void serveData(int endpointIndex, org.apache.arrow.flight.FlightProducer.ServerStreamListener listener) {
         doGetCalls.incrementAndGet();
+        runningDoGets.register();
         try (BufferAllocator streamAllocator = allocator.newChildAllocator("doget", 0, Long.MAX_VALUE);
                 VectorSchemaRoot root = VectorSchemaRoot.create(RESULT_SCHEMA, streamAllocator)) {
             listener.start(root);
@@ -390,6 +400,8 @@ final class TestFlightSqlServer implements AutoCloseable {
                 listener.putNext();
             }
             listener.completed();
+        } finally {
+            runningDoGets.arriveAndDeregister();
         }
     }
 
