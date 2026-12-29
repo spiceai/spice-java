@@ -139,6 +139,15 @@ public class SearchResponseShapeTest extends TestCase {
                 "result 0 has a \"_score\" that is a string, not a number");
     }
 
+    public void testNullScoreIsRejected() throws Exception {
+        assertRejected("{\"results\":[{\"dataset\":\"a\",\"_score\":null}],\"duration_ms\":3}",
+                "result 0 has a \"_score\" that is null, not a number");
+    }
+
+    public void testBodyThatIsNotJsonIsRejected() throws Exception {
+        assertRejected("<html>not what was asked for</html>", "malformed search response");
+    }
+
     public void testSearchThatFoundNothingIsAnEmptyResponse() throws Exception {
         SearchResponse response = search("{\"results\":[],\"duration_ms\":0}");
         assertTrue(response.getResults().isEmpty());
