@@ -22,7 +22,6 @@ SOFTWARE.
 
 package ai.spice;
 
-import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
@@ -69,7 +68,7 @@ public class AddressEnvironmentTest extends TestCase {
     }
 
     private static String run(String flightUrl, String httpUrl) throws Exception {
-        String java = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
+        String java = ProcessHandle.current().info().command().orElseThrow();
         ProcessBuilder builder = new ProcessBuilder(java, "-cp", System.getProperty("java.class.path"),
                 AddressEnvironmentTest.class.getName());
         builder.environment().put("SPICE_FLIGHT_URL", flightUrl);
