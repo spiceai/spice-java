@@ -1367,9 +1367,15 @@ public class SpiceClient implements AutoCloseable {
             } else if (vector instanceof UInt4Vector) {
                 ((UInt4Vector) vector).setSafe(index, (int) integerInRange(value, 0, MAX_UINT32, type));
             } else if (vector instanceof UInt8Vector) {
-                ((UInt8Vector) vector).setSafe(index, value instanceof BigInteger
-                        ? bigIntegerInRange((BigInteger) value, BigInteger.ZERO, MAX_UINT64, type)
-                        : ((Number) value).longValue());
+                if (value instanceof BigInteger) {
+                    ((UInt8Vector) vector).setSafe(index,
+                            bigIntegerInRange((BigInteger) value, BigInteger.ZERO, MAX_UINT64, type));
+                } else if (isNonIntegerNumber(value)) {
+                    ((UInt8Vector) vector).setSafe(index,
+                            wholeNumberInRange((Number) value, BigInteger.ZERO, MAX_UINT64, type));
+                } else {
+                    ((UInt8Vector) vector).setSafe(index, ((Number) value).longValue());
+                }
             }
             // Floating point vectors
             else if (vector instanceof Float4Vector) {
@@ -1469,15 +1475,20 @@ public class SpiceClient implements AutoCloseable {
 
     /**
      * Returns an integer parameter as a long, rejecting a {@code Byte},
-     * {@code Short}, {@code Integer}, {@code Long} or {@code BigInteger}
-     * outside {@code min..max}, which narrowing would bind as a different
-     * number.
+     * {@code Short}, {@code Integer}, {@code Long}, {@code BigInteger},
+     * {@code Float}, {@code Double} or {@code BigDecimal} outside
+     * {@code min..max} or with a fractional part, which narrowing would bind
+     * as a different number.
      *
-     * @throws IllegalArgumentException if the value is out of range
+     * @throws IllegalArgumentException if the value is out of range or not a
+     *                                  whole number
      */
     static long integerInRange(Object value, long min, long max, ArrowType type) {
         if (value instanceof BigInteger) {
             return bigIntegerInRange((BigInteger) value, BigInteger.valueOf(min), BigInteger.valueOf(max), type);
+        }
+        if (isNonIntegerNumber(value)) {
+            return wholeNumberInRange((Number) value, BigInteger.valueOf(min), BigInteger.valueOf(max), type);
         }
         long number = ((Number) value).longValue();
         boolean integral = value instanceof Byte || value instanceof Short || value instanceof Integer
@@ -1501,6 +1512,46 @@ public class SpiceClient implements AutoCloseable {
                     + " (" + min + " to " + max + ")");
         }
         return value.longValue();
+    }
+
+    private static boolean isNonIntegerNumber(Object value) {
+        return value instanceof Float || value instanceof Double || value instanceof BigDecimal;
+    }
+
+    /**
+     * Returns the low 64 bits of a {@code Float}, {@code Double} or
+     * {@code BigDecimal} parameter bound as an integer.
+     *
+     * @throws IllegalArgumentException if the value is NaN, infinite, outside
+     *                                  {@code min..max}, or has a fractional
+     *                                  part
+     */
+    static long wholeNumberInRange(Number value, BigInteger min, BigInteger max, ArrowType type) {
+        BigDecimal decimal;
+        try {
+            decimal = value instanceof BigDecimal ? (BigDecimal) value : new BigDecimal(value.doubleValue());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(
+                    "Parameter " + value + " is not a finite number, so it cannot be bound as " + type, e);
+        }
+        if (decimal.compareTo(new BigDecimal(min)) < 0 || decimal.compareTo(new BigDecimal(max)) > 0) {
+            throw new IllegalArgumentException("Integer parameter " + value + " is out of range for " + type
+                    + " (" + min + " to " + max + ")");
+        }
+        if (decimal.signum() == 0) {
+            return 0;
+        }
+        // At or past its precision, the scale puts the value below 1, and
+        // toBigIntegerExact would build 10^scale to find that out.
+        if (decimal.scale() < decimal.precision()) {
+            try {
+                return decimal.toBigIntegerExact().longValue();
+            } catch (ArithmeticException e) {
+                // has a fractional part
+            }
+        }
+        throw new IllegalArgumentException(
+                "Parameter " + value + " has a fractional part, so it cannot be bound as " + type);
     }
 
     /**

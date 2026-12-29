@@ -255,7 +255,7 @@ Or use the generic constructors:
 **Supported parameter types with automatic type inference:**
 
 - Integers: `int`, `byte`, `short`, `long`
-- Floating point: `float`, `double`
+- Floating point: `float`, `double`. Given an explicit Arrow integer type (`Param.of(3.0, new ArrowType.Int(32, true))`), a `float`, `double` or `BigDecimal` binds only when it is a whole number in that type's range; any other value is rejected with `IllegalArgumentException`.
 - String: `String`
 - Boolean: `boolean`
 - Binary: `byte[]`
