@@ -117,4 +117,15 @@ public class NonIntegerParamRangeTest extends TestCase {
         long millis = (System.nanoTime() - started) / 1_000_000;
         assertTrue("binding took " + millis + " ms", millis < 2_000);
     }
+
+    public void testTinyFractionIsRejectedWithoutExpandingIt() throws Exception {
+        long started = System.nanoTime();
+        assertRejected(new BigDecimal("1E-100000000"), INT64, "fractional part");
+        assertRejected(new BigDecimal("-1E-100000000"), UINT8, "out of range");
+        assertRejected(new BigDecimal("1E-600000000"), UINT64, "fractional part");
+        assertRejected(new BigDecimal(BigInteger.TEN.pow(200_000).add(BigInteger.ONE), 199_999), INT64,
+                "fractional part");
+        long millis = (System.nanoTime() - started) / 1_000_000;
+        assertTrue("rejecting took " + millis + " ms", millis < 2_000);
+    }
 }
