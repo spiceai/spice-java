@@ -1538,11 +1538,12 @@ public class SpiceClient implements AutoCloseable {
             throw new IllegalArgumentException("Integer parameter " + value + " is out of range for " + type
                     + " (" + min + " to " + max + ")");
         }
-        if (decimal.signum() != 0 && decimal.stripTrailingZeros().scale() > 0) {
+        try {
+            return decimal.toBigIntegerExact().longValue();
+        } catch (ArithmeticException e) {
             throw new IllegalArgumentException(
-                    "Parameter " + value + " has a fractional part, so it cannot be bound as " + type);
+                    "Parameter " + value + " has a fractional part, so it cannot be bound as " + type, e);
         }
-        return decimal.toBigInteger().longValue();
     }
 
     /**

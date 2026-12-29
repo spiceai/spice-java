@@ -106,4 +106,15 @@ public class NonIntegerParamRangeTest extends TestCase {
                     ((UInt8Vector) root.getVector(6)).getObjectNoOverflow(0));
         }
     }
+
+    public void testManyTrailingZerosBindWithoutStripping() throws Exception {
+        BigDecimal one = new BigDecimal(BigInteger.TEN.pow(200_000), 200_000);
+        long started = System.nanoTime();
+        try (SpiceClient client = SpiceClient.builder().build();
+                VectorSchemaRoot root = client.createParameterRoot(Param.of(one, INT64))) {
+            assertEquals(Long.valueOf(1), root.getVector(0).getObject(0));
+        }
+        long millis = (System.nanoTime() - started) / 1_000_000;
+        assertTrue("binding took " + millis + " ms", millis < 2_000);
+    }
 }
