@@ -57,6 +57,21 @@ public class UserAgentCharactersTest extends TestCase {
         }
     }
 
+    public void testConstructorRejectsTheSameCharacters() throws Exception {
+        try {
+            new SpiceClient(null, null, Config.getLocalFlightAddressUri(), Config.getLocalHttpAddressUri(), 3,
+                    "my-app/1.2\n", Long.MAX_VALUE).close();
+            fail("accepted a line break");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage(), expected.getMessage().contains("printable ASCII"));
+        }
+    }
+
+    public void testConstructorTakesNoUserAgent() throws Exception {
+        new SpiceClient(null, null, Config.getLocalFlightAddressUri(), Config.getLocalHttpAddressUri(), 3,
+                null, Long.MAX_VALUE).close();
+    }
+
     public void testPrintableAsciiReachesTheRuntime() throws Exception {
         String userAgent = "Acme, Inc. (build 7; x86_64) ~app/1.2";
         AtomicReference<String> seen = new AtomicReference<>();
