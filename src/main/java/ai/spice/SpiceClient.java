@@ -1194,7 +1194,12 @@ public class SpiceClient implements AutoCloseable {
             ArrowType type;
             if (param instanceof Param) {
                 Param p = (Param) param;
-                type = p.hasExplicitType() ? p.getType() : inferArrowType(p.getValue());
+                if (p.hasExplicitType()) {
+                    type = p.getType();
+                    checkParameterType(type, i + 1);
+                } else {
+                    type = inferArrowType(p.getValue());
+                }
             } else {
                 type = inferArrowType(param);
             }
@@ -1234,6 +1239,82 @@ public class SpiceClient implements AutoCloseable {
                 root.getRowCount(), root.getSchema());
 
         return root;
+    }
+
+    /**
+     * Refuses an explicit parameter type that Arrow does not define, or that
+     * this library cannot build a vector for.
+     *
+     * @throws IllegalArgumentException naming the parameter and what to use
+     */
+    static void checkParameterType(ArrowType type, int position) {
+        String problem = null;
+        switch (type.getTypeID()) {
+            case Time: {
+                ArrowType.Time time = (ArrowType.Time) type;
+                TimeUnit unit = time.getUnit();
+                if (unit == null) {
+                    problem = "a Time parameter needs a time unit";
+                } else if (unit == TimeUnit.SECOND || unit == TimeUnit.MILLISECOND) {
+                    if (time.getBitWidth() != 32) {
+                        problem = "a Time parameter in " + unit + " is 32 bits wide, not " + time.getBitWidth()
+                                + ": use Param.time32, or Param.time64 for MICROSECOND or NANOSECOND";
+                    }
+                } else if (time.getBitWidth() != 64) {
+                    problem = "a Time parameter in " + unit + " is 64 bits wide, not " + time.getBitWidth()
+                            + ": use Param.time64, or Param.time32 for SECOND or MILLISECOND";
+                }
+                break;
+            }
+            case Timestamp:
+                if (((ArrowType.Timestamp) type).getUnit() == null) {
+                    problem = "a Timestamp parameter needs a time unit";
+                }
+                break;
+            case Duration:
+                if (((ArrowType.Duration) type).getUnit() == null) {
+                    problem = "a Duration parameter needs a time unit";
+                }
+                break;
+            case Date:
+                if (((ArrowType.Date) type).getUnit() == null) {
+                    problem = "a Date parameter needs a date unit";
+                }
+                break;
+            case FloatingPoint:
+                if (((ArrowType.FloatingPoint) type).getPrecision() == null) {
+                    problem = "a FloatingPoint parameter needs a precision";
+                }
+                break;
+            case Decimal: {
+                ArrowType.Decimal decimal = (ArrowType.Decimal) type;
+                int bitWidth = decimal.getBitWidth();
+                if (bitWidth != 128 && bitWidth != 256) {
+                    problem = "a Decimal parameter is 128 or 256 bits wide, not " + bitWidth;
+                    break;
+                }
+                int maxPrecision = bitWidth == 128 ? 38 : 76;
+                if (decimal.getPrecision() < 1 || decimal.getPrecision() > maxPrecision) {
+                    problem = "a Decimal" + bitWidth + " parameter has a precision of 1 to " + maxPrecision
+                            + ", not " + decimal.getPrecision();
+                } else if (decimal.getScale() > decimal.getPrecision()) {
+                    problem = "a Decimal" + bitWidth + " parameter cannot have a scale (" + decimal.getScale()
+                            + ") greater than its precision (" + decimal.getPrecision() + ")";
+                }
+                break;
+            }
+            case FixedSizeBinary:
+                if (((ArrowType.FixedSizeBinary) type).getByteWidth() < 1) {
+                    problem = "a FixedSizeBinary parameter needs a byte width of 1 or more, not "
+                            + ((ArrowType.FixedSizeBinary) type).getByteWidth();
+                }
+                break;
+            default:
+                break;
+        }
+        if (problem != null) {
+            throw new IllegalArgumentException("Parameter $" + position + " has type " + type + ": " + problem);
+        }
     }
 
     // Cached ArrowTypes for type inference (immutable, thread-safe)

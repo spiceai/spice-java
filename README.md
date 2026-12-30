@@ -252,6 +252,8 @@ Or use the generic constructors:
 - `Param.of(value)` - Creates a parameter with automatic type inference
 - `Param.of(value, arrowType)` - Creates a parameter with explicit Arrow type
 
+An explicit type Arrow does not define, such as `new ArrowType.Time(TimeUnit.MICROSECOND, 32)` or a decimal whose scale is greater than its precision, is rejected with `IllegalArgumentException` before the query is sent.
+
 **Supported parameter types with automatic type inference:**
 
 - Integers: `int`, `byte`, `short`, `long`
