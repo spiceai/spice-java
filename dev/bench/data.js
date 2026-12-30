@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798531928674,
+  "lastUpdate": 1798618301414,
   "repoUrl": "https://github.com/spiceai/spice-java",
   "entries": {
     "spice-java in-process benchmarks": [
@@ -6126,6 +6126,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "sql() p50",
             "value": 1120,
+            "unit": "us"
+          },
+          {
+            "name": "param-root bytes per 100 binds",
+            "value": 3490,
+            "unit": "bytes"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Emma",
+            "username": "spiceemma",
+            "email": "98318442+spiceemma@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "b7933dca60b680da9c0aacce5b22d3cc8cd7c5eb",
+          "message": "fix: refuse a parameter type Arrow does not define before sending it (#94)\n\nParam.of(value, type) took any ArrowType. A Time with the wrong bit width\nfor its unit, or a Decimal with a precision, scale or bit width Arrow does\nnot define, was bound into a vector of a different layout and sent; the\nquery then failed with a stream reset or a runtime error that did not name\nthe parameter. A missing unit or a FixedSizeBinary of width 0 failed with\na NullPointerException or ArithmeticException.\n\ncreateParameterRoot now checks an explicit type first and throws an\nIllegalArgumentException that names the parameter.",
+          "timestamp": "2026-12-30T04:12:58Z",
+          "url": "https://github.com/spiceai/spice-java/commit/b7933dca60b680da9c0aacce5b22d3cc8cd7c5eb"
+        },
+        "date": 1798618300691,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "queryWithParams cached p50",
+            "value": 2026,
+            "unit": "us"
+          },
+          {
+            "name": "queryWithParams uncached p50",
+            "value": 1707,
+            "unit": "us"
+          },
+          {
+            "name": "sql() p50",
+            "value": 855,
             "unit": "us"
           },
           {
