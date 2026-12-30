@@ -1493,11 +1493,9 @@ public class SpiceClient implements AutoCloseable {
             }
             // String vectors
             else if (vector instanceof VarCharVector) {
-                byte[] bytes = value.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                ((VarCharVector) vector).setSafe(index, bytes);
+                ((VarCharVector) vector).setSafe(index, utf8(value.toString()));
             } else if (vector instanceof LargeVarCharVector) {
-                byte[] bytes = value.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                ((LargeVarCharVector) vector).setSafe(index, bytes);
+                ((LargeVarCharVector) vector).setSafe(index, utf8(value.toString()));
             }
             // Binary vectors
             else if (vector instanceof VarBinaryVector) {
@@ -1660,6 +1658,26 @@ public class SpiceClient implements AutoCloseable {
         }
         throw new IllegalArgumentException(
                 "Parameter " + value + " has a fractional part, so it cannot be bound as " + type);
+    }
+
+    /**
+     * Encodes a string parameter as UTF-8.
+     *
+     * @throws IllegalArgumentException if the string has an unpaired
+     *                                  surrogate, which {@code getBytes} would
+     *                                  replace with {@code ?}
+     */
+    static byte[] utf8(String text) {
+        try {
+            java.nio.ByteBuffer encoded = StandardCharsets.UTF_8.newEncoder()
+                    .encode(java.nio.CharBuffer.wrap(text));
+            byte[] bytes = new byte[encoded.remaining()];
+            encoded.get(bytes);
+            return bytes;
+        } catch (java.nio.charset.CharacterCodingException e) {
+            throw new IllegalArgumentException(
+                    "String parameter is not valid Unicode (it contains an unpaired surrogate)", e);
+        }
     }
 
     /**
