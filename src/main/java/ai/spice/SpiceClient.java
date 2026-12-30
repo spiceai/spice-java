@@ -1114,7 +1114,7 @@ public class SpiceClient implements AutoCloseable {
 
     private void closeStatementQuietly(CachedStatement statement) {
         try {
-            statement.statement.close();
+            statement.statement.close(statement.channel.callOptions);
         } catch (Exception e) {
             logger.debug("Error closing prepared statement: {}", e.getMessage());
         }

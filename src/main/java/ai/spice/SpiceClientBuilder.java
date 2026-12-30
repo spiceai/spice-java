@@ -261,8 +261,8 @@ public class SpiceClientBuilder {
 
     /**
      * Sets a deadline for query control-plane RPCs: query planning
-     * (GetFlightInfo), statement preparation, and parameter binding. Without a
-     * timeout, a hung server can block the calling thread indefinitely.
+     * (GetFlightInfo), statement preparation and close, and parameter binding.
+     * Without a timeout, a hung server can block the calling thread indefinitely.
      *
      * <p>The timeout intentionally does not apply to result streaming (DoGet) —
      * large results may legitimately stream for longer than any planning
