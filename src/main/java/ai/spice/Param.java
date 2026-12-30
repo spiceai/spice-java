@@ -525,7 +525,7 @@ public class Param {
      *
      * @param value     The BigDecimal value
      * @param precision The precision (1-38)
-     * @param scale     The scale
+     * @param scale     The scale, at most the precision
      * @return A new Param with Decimal128 type
      */
     public static Param decimal128(BigDecimal value, int precision, int scale) {
@@ -540,7 +540,7 @@ public class Param {
      *
      * @param value     The BigDecimal value
      * @param precision The precision (1-76)
-     * @param scale     The scale
+     * @param scale     The scale, at most the precision
      * @return A new Param with Decimal256 type
      */
     public static Param decimal256(BigDecimal value, int precision, int scale) {
