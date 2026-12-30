@@ -1485,17 +1485,17 @@ public class SpiceClient implements AutoCloseable {
             }
             // Floating point vectors
             else if (vector instanceof Float4Vector) {
-                ((Float4Vector) vector).setSafe(index, ((Number) value).floatValue());
+                Number number = (Number) value;
+                ((Float4Vector) vector).setSafe(index, (float) finiteStaysFinite(number, number.floatValue(), type));
             } else if (vector instanceof Float8Vector) {
-                ((Float8Vector) vector).setSafe(index, ((Number) value).doubleValue());
+                Number number = (Number) value;
+                ((Float8Vector) vector).setSafe(index, finiteStaysFinite(number, number.doubleValue(), type));
             }
             // String vectors
             else if (vector instanceof VarCharVector) {
-                byte[] bytes = value.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                ((VarCharVector) vector).setSafe(index, bytes);
+                ((VarCharVector) vector).setSafe(index, utf8(value.toString()));
             } else if (vector instanceof LargeVarCharVector) {
-                byte[] bytes = value.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                ((LargeVarCharVector) vector).setSafe(index, bytes);
+                ((LargeVarCharVector) vector).setSafe(index, utf8(value.toString()));
             }
             // Binary vectors
             else if (vector instanceof VarBinaryVector) {
@@ -1658,6 +1658,49 @@ public class SpiceClient implements AutoCloseable {
         }
         throw new IllegalArgumentException(
                 "Parameter " + value + " has a fractional part, so it cannot be bound as " + type);
+    }
+
+    /**
+     * Encodes a string parameter as UTF-8.
+     *
+     * @throws IllegalArgumentException if the string has an unpaired
+     *                                  surrogate, which {@code getBytes} would
+     *                                  replace with {@code ?}
+     */
+    static byte[] utf8(String text) {
+        try {
+            java.nio.ByteBuffer encoded = StandardCharsets.UTF_8.newEncoder()
+                    .encode(java.nio.CharBuffer.wrap(text));
+            byte[] bytes = new byte[encoded.remaining()];
+            encoded.get(bytes);
+            return bytes;
+        } catch (java.nio.charset.CharacterCodingException e) {
+            throw new IllegalArgumentException(
+                    "String parameter is not valid Unicode (it contains an unpaired surrogate)", e);
+        }
+    }
+
+    /**
+     * Returns {@code converted}, the value of {@code value} in a float type,
+     * rejecting a finite number that the conversion turned into an infinity.
+     *
+     * @throws IllegalArgumentException if a finite value is beyond the type's
+     *                                  largest finite number
+     */
+    static double finiteStaysFinite(Number value, double converted, ArrowType type) {
+        if (!Double.isInfinite(converted)) {
+            return converted;
+        }
+        boolean finite = value instanceof BigDecimal || value instanceof BigInteger
+                || !Double.isInfinite(value.doubleValue());
+        if (finite) {
+            double max = ((ArrowType.FloatingPoint) type).getPrecision() == FloatingPointPrecision.SINGLE
+                    ? Float.MAX_VALUE
+                    : Double.MAX_VALUE;
+            throw new IllegalArgumentException("Floating point parameter " + value + " is out of range for " + type
+                    + " (" + -max + " to " + max + ")");
+        }
+        return converted;
     }
 
     /**
