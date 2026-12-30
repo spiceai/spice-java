@@ -376,7 +376,7 @@ See [ExampleIteratingResults.java](/src/main/java/ai/spice/example/ExampleIterat
 
 ### Async Queries
 
-`query`/`queryWithParams` submit a query for asynchronous execution and return an `AsyncQuery` handle instead of streaming results directly. This requires the Spice runtime to be running in distributed/scheduler mode; for the normal synchronous, streaming path use [`sql`](#with-locally-running-spiceai-oss)/[`sqlWithParams`](#parameterized-queries-recommended).
+`query`/`queryWithParams` submit a query for asynchronous execution and return an `AsyncQuery` handle instead of streaming results directly. This requires the Spice runtime to be running in distributed/scheduler mode; for the normal synchronous, streaming path use [`sql`](#with-locally-running-spiceai-oss)/[`sqlWithParams`](#parameterized-queries-recommended). `queryWithParams` sends its parameters as JSON, so each must be a string, a number, a boolean or `null` (a `Param` is sent as the value it holds); a list, an array, a map, `NaN` or an infinity throws `IllegalArgumentException` before the query is submitted.
 
 ```java
 try (SpiceClient client = SpiceClient.builder().build()) {

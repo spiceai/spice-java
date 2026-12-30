@@ -132,6 +132,7 @@ import com.github.rholder.retry.WaitStrategies;
 import com.google.common.base.Strings;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
@@ -2153,10 +2154,11 @@ public class SpiceClient implements AutoCloseable {
     /**
      * Submits a parameterized query for asynchronous execution. Parameters are
      * bound positionally ($1, $2, ...) and sent to the runtime as a JSON array,
-     * so each parameter must be a value Gson can encode meaningfully as JSON
-     * (numbers, strings, booleans, lists) — this bypasses the Arrow-typed
-     * parameter binding {@link #sqlWithParams(String, Object...)} uses, so
-     * temporal and decimal types are not given special handling here.
+     * so each parameter must be a value Gson writes as a JSON string, number,
+     * boolean or null: the runtime binds nothing else. A {@link Param} is sent
+     * as the value it holds, without its Arrow type. This bypasses the
+     * Arrow-typed parameter binding {@link #sqlWithParams(String, Object...)}
+     * uses, so temporal and decimal types are not given special handling here.
      *
      * <p>
      * Use {@link #sqlWithParams(String, Object...)} for the normal
@@ -2166,7 +2168,11 @@ public class SpiceClient implements AutoCloseable {
      *               etc.)
      * @param params the parameter values
      * @return a handle to the submitted query
-     * @throws ExecutionException if the query could not be submitted
+     * @throws ExecutionException       if the query could not be submitted
+     * @throws IllegalArgumentException if a parameter cannot be written as a
+     *                                  JSON string, number, boolean or null,
+     *                                  such as a list, an array, a map, NaN or
+     *                                  an infinity
      */
     public AsyncQuery queryWithParams(String sql, Object... params) throws ExecutionException {
         return submitAsyncQuery(sql, (params != null && params.length > 0) ? params : null);
@@ -2183,7 +2189,7 @@ public class SpiceClient implements AutoCloseable {
         JsonObject request = new JsonObject();
         request.addProperty("sql", sql);
         if (params != null) {
-            request.add("parameters", GSON.toJsonTree(params));
+            request.add("parameters", asyncQueryParameters(params));
         }
 
         logger.debug("Submitting async query: {}", sql);
@@ -2196,6 +2202,29 @@ public class SpiceClient implements AutoCloseable {
         QueryStatus status = QueryStatus.fromWireValue(optionalString(response, "status"));
         logger.debug("Async query submitted: queryId={}, status={}", queryId, status);
         return new AsyncQuery(this, queryId, status);
+    }
+
+    private static JsonArray asyncQueryParameters(Object[] params) {
+        JsonArray values = new JsonArray(params.length);
+        for (int i = 0; i < params.length; i++) {
+            Object value = params[i] instanceof Param ? ((Param) params[i]).getValue() : params[i];
+            String described = "Parameter $" + (i + 1) + " ("
+                    + (value == null ? "null" : value.getClass().getSimpleName()) + ")";
+            JsonElement encoded;
+            try {
+                encoded = GSON.toJsonTree(value);
+            } catch (RuntimeException e) {
+                throw new IllegalArgumentException(
+                        described + " cannot be sent with an async query: " + e.getMessage(), e);
+            }
+            if (encoded.isJsonArray() || encoded.isJsonObject()) {
+                throw new IllegalArgumentException(described + " is written as a JSON "
+                        + (encoded.isJsonArray() ? "array" : "object")
+                        + ", and an async query binds only a string, a number, a boolean or null");
+            }
+            values.add(encoded);
+        }
+        return values;
     }
 
     /**
