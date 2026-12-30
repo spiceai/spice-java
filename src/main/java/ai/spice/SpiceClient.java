@@ -1485,9 +1485,11 @@ public class SpiceClient implements AutoCloseable {
             }
             // Floating point vectors
             else if (vector instanceof Float4Vector) {
-                ((Float4Vector) vector).setSafe(index, ((Number) value).floatValue());
+                Number number = (Number) value;
+                ((Float4Vector) vector).setSafe(index, (float) finiteStaysFinite(number, number.floatValue(), type));
             } else if (vector instanceof Float8Vector) {
-                ((Float8Vector) vector).setSafe(index, ((Number) value).doubleValue());
+                Number number = (Number) value;
+                ((Float8Vector) vector).setSafe(index, finiteStaysFinite(number, number.doubleValue(), type));
             }
             // String vectors
             else if (vector instanceof VarCharVector) {
@@ -1658,6 +1660,29 @@ public class SpiceClient implements AutoCloseable {
         }
         throw new IllegalArgumentException(
                 "Parameter " + value + " has a fractional part, so it cannot be bound as " + type);
+    }
+
+    /**
+     * Returns {@code converted}, the value of {@code value} in a float type,
+     * rejecting a finite number that the conversion turned into an infinity.
+     *
+     * @throws IllegalArgumentException if a finite value is beyond the type's
+     *                                  largest finite number
+     */
+    static double finiteStaysFinite(Number value, double converted, ArrowType type) {
+        if (!Double.isInfinite(converted)) {
+            return converted;
+        }
+        boolean finite = value instanceof BigDecimal || value instanceof BigInteger
+                || !Double.isInfinite(value.doubleValue());
+        if (finite) {
+            double max = ((ArrowType.FloatingPoint) type).getPrecision() == FloatingPointPrecision.SINGLE
+                    ? Float.MAX_VALUE
+                    : Double.MAX_VALUE;
+            throw new IllegalArgumentException("Floating point parameter " + value + " is out of range for " + type
+                    + " (" + -max + " to " + max + ")");
+        }
+        return converted;
     }
 
     /**
