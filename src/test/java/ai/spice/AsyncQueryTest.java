@@ -111,6 +111,35 @@ public class AsyncQueryTest extends TestCase {
                 params.get(2).isJsonNull());
     }
 
+    public void testQueryAsyncWithParamsSendsTheValueAParamHolds() throws Exception {
+        client.queryWithParams("SELECT $1, $2, $3, $4, $5, $6",
+                Param.int64(42L), Param.string("a"), Param.bool(true), new Param(null), new Param(1.5), "plain");
+
+        assertEquals("[42,\"a\",true,null,1.5,\"plain\"]",
+                server.lastSubmitAsyncQueryRequest.getAsJsonArray("parameters").toString());
+    }
+
+    public void testQueryAsyncWithParamsRefusesAParameterTheRuntimeCannotBind() throws Exception {
+        Object[][] cases = {
+                { new Object[] { 1, Arrays.asList(1, 2) }, "Parameter $2 (", "JSON array" },
+                { new Object[] { new long[] { 1L, 2L } }, "Parameter $1 (long[])", "JSON array" },
+                { new Object[] { "a", 2, Collections.singletonMap("a", 1) }, "Parameter $3 (", "JSON object" },
+                { new Object[] { new Param(Arrays.asList(1, 2)) }, "Parameter $1 (", "JSON array" },
+                { new Object[] { Double.NaN }, "Parameter $1 (Double)", "NaN" },
+                { new Object[] { 1, Param.float64(Double.POSITIVE_INFINITY) }, "Parameter $2 (Double)", "Infinity" },
+        };
+        for (Object[] c : cases) {
+            try {
+                client.queryWithParams("SELECT $1, $2, $3", (Object[]) c[0]);
+                fail("expected IllegalArgumentException for " + c[1] + " " + c[2]);
+            } catch (IllegalArgumentException e) {
+                assertTrue(e.getMessage(), e.getMessage().contains((String) c[1]));
+                assertTrue(e.getMessage(), e.getMessage().contains((String) c[2]));
+            }
+        }
+        assertEquals("no RPC should have been made", 0, server.submitAsyncQueryCalls.get());
+    }
+
     public void testStatusReflectsChangeBetweenPolls() throws Exception {
         AsyncQuery query = client.query("SELECT * FROM test");
         server.setAsyncQueryStatusSequence(query.getQueryId(),
