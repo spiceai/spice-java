@@ -256,7 +256,7 @@ An explicit type Arrow does not define, such as `new ArrowType.Time(TimeUnit.MIC
 
 **Supported parameter types with automatic type inference:**
 
-- Integers: `int`, `byte`, `short`, `long`
+- Integers: `int`, `byte`, `short`, `long`. Given an explicit Arrow integer type, any other `Number` (an `AtomicLong`, a `LongAdder`) binds only when it is a whole number in that type's range, like the boxed types; any other value is rejected with `IllegalArgumentException`.
 - Floating point: `float`, `double`. Given an explicit Arrow integer type (`Param.of(3.0, new ArrowType.Int(32, true))`), a `float`, `double` or `BigDecimal` binds only when it is a whole number in that type's range; any other value is rejected with `IllegalArgumentException`. Given an explicit Arrow float type, a finite number too large for it (`Param.of(1e300, new ArrowType.FloatingPoint(FloatingPointPrecision.SINGLE))`) is rejected the same way instead of binding as an infinity.
 - String: `String`
 - Boolean: `boolean`

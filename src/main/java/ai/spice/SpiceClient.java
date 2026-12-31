@@ -1480,7 +1480,7 @@ public class SpiceClient implements AutoCloseable {
                     ((UInt8Vector) vector).setSafe(index,
                             wholeNumberInRange((Number) value, BigInteger.ZERO, MAX_UINT64, type));
                 } else {
-                    ((UInt8Vector) vector).setSafe(index, ((Number) value).longValue());
+                    ((UInt8Vector) vector).setSafe(index, exactUnsignedLong((Number) value, type));
                 }
             }
             // Floating point vectors
@@ -1580,11 +1580,9 @@ public class SpiceClient implements AutoCloseable {
     private static final BigInteger MAX_UINT64 = BigInteger.ONE.shiftLeft(64).subtract(BigInteger.ONE);
 
     /**
-     * Returns an integer parameter as a long, rejecting a {@code Byte},
-     * {@code Short}, {@code Integer}, {@code Long}, {@code BigInteger},
-     * {@code Float}, {@code Double} or {@code BigDecimal} outside
-     * {@code min..max} or with a fractional part, which narrowing would bind
-     * as a different number.
+     * Returns an integer parameter as a long, rejecting a {@code Number}
+     * outside {@code min..max} or with a fractional part, which narrowing
+     * would bind as a different number.
      *
      * @throws IllegalArgumentException if the value is out of range or not a
      *                                  whole number
@@ -1596,14 +1594,48 @@ public class SpiceClient implements AutoCloseable {
         if (isNonIntegerNumber(value)) {
             return wholeNumberInRange((Number) value, BigInteger.valueOf(min), BigInteger.valueOf(max), type);
         }
-        long number = ((Number) value).longValue();
-        boolean integral = value instanceof Byte || value instanceof Short || value instanceof Integer
-                || value instanceof Long;
-        if (integral && (number < min || number > max)) {
+        long number = exactLong((Number) value, type);
+        if (number < min || number > max) {
             throw new IllegalArgumentException("Integer parameter " + number + " is out of range for " + type
                     + " (" + min + " to " + max + ")");
         }
         return number;
+    }
+
+    /**
+     * Returns {@code value.longValue()}, rejecting a {@code Number} other than
+     * {@code Byte}, {@code Short}, {@code Integer} or {@code Long} whose
+     * {@code doubleValue()} is a different number: one with a fractional part,
+     * or beyond a long.
+     *
+     * @throws IllegalArgumentException if {@code longValue()} is not the value
+     */
+    static long exactLong(Number value, ArrowType type) {
+        long number = value.longValue();
+        boolean boxed = value instanceof Byte || value instanceof Short || value instanceof Integer
+                || value instanceof Long;
+        if (!boxed && value.doubleValue() != (double) number) {
+            throw new IllegalArgumentException("Parameter " + value + " (" + value.getClass().getTypeName()
+                    + ") is not a whole number a long holds, so it cannot be bound as " + type
+                    + ": pass a long, a BigInteger or a BigDecimal");
+        }
+        return number;
+    }
+
+    /**
+     * Returns {@code value.longValue()} for an unsigned 64-bit type, where a
+     * value of 2^63 or more is held in the sign bit, as
+     * {@code Long.toUnsignedString} reads it.
+     *
+     * @throws IllegalArgumentException if {@code longValue()} is not the value
+     */
+    static long exactUnsignedLong(Number value, ArrowType type) {
+        long number = value.longValue();
+        if (number < 0 && !(value instanceof Long)
+                && value.doubleValue() == new BigInteger(Long.toUnsignedString(number)).doubleValue()) {
+            return number;
+        }
+        return exactLong(value, type);
     }
 
     /**
