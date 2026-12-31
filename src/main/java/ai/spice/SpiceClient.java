@@ -1493,9 +1493,9 @@ public class SpiceClient implements AutoCloseable {
             }
             // String vectors
             else if (vector instanceof VarCharVector) {
-                ((VarCharVector) vector).setSafe(index, utf8(value.toString()));
+                ((VarCharVector) vector).setSafe(index, utf8(textOf(value, type)));
             } else if (vector instanceof LargeVarCharVector) {
-                ((LargeVarCharVector) vector).setSafe(index, utf8(value.toString()));
+                ((LargeVarCharVector) vector).setSafe(index, utf8(textOf(value, type)));
             }
             // Binary vectors
             else if (vector instanceof VarBinaryVector) {
@@ -1690,6 +1690,37 @@ public class SpiceClient implements AutoCloseable {
         }
         throw new IllegalArgumentException(
                 "Parameter " + value + " has a fractional part, so it cannot be bound as " + type);
+    }
+
+    /**
+     * Returns the text of a value bound as an Arrow string.
+     *
+     * @throws IllegalArgumentException if the value is an array or its class
+     *                                  inherits {@link Object#toString()}, whose
+     *                                  result is a class name and an identity
+     *                                  hash
+     */
+    static String textOf(Object value, ArrowType type) {
+        if (value instanceof CharSequence) {
+            return value.toString();
+        }
+        Class<?> valueClass = value.getClass();
+        if (valueClass.isArray()) {
+            String hint = value instanceof byte[]
+                    ? "Decode it with new String(bytes, StandardCharsets.UTF_8), or bind the bytes with Param.binary"
+                    : "Bind one string";
+            throw new IllegalArgumentException("A " + valueClass.getSimpleName() + " parameter has no text to bind as "
+                    + type + ". " + hint + ".");
+        }
+        try {
+            if (valueClass.getMethod("toString").getDeclaringClass() == Object.class) {
+                throw new IllegalArgumentException("A " + valueClass.getName() + " parameter has no text to bind as "
+                        + type + ": the class does not override toString(). Bind a string.");
+            }
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(e);
+        }
+        return value.toString();
     }
 
     /**

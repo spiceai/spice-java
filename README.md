@@ -254,6 +254,8 @@ Or use the generic constructors:
 
 An explicit type Arrow does not define, such as `new ArrowType.Time(TimeUnit.MICROSECOND, 32)` or a decimal whose scale is greater than its precision, is rejected with `IllegalArgumentException` before the query is sent.
 
+A value given a string type (`Param.of(value, ArrowType.Utf8.INSTANCE)`) is bound as its `toString()` text. An array, or an object whose class does not override `toString()`, has no text of its own and is rejected with `IllegalArgumentException`; decode a `byte[]` with `new String(bytes, StandardCharsets.UTF_8)`, or bind the bytes with `Param.binary`.
+
 **Supported parameter types with automatic type inference:**
 
 - Integers: `int`, `byte`, `short`, `long`. Given an explicit Arrow integer type, any other `Number` (an `AtomicLong`, a `LongAdder`) binds only when it is a whole number in that type's range, like the boxed types; any other value is rejected with `IllegalArgumentException`.
