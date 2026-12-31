@@ -46,12 +46,8 @@ public class NsqlRequest {
     @SerializedName("datasets")
     private List<String> datasets;
 
-    // Boxed and left null when unset, rather than a primitive boolean, so Gson
-    // omits this field entirely instead of always sending "sample_data_enabled":
-    // false — the runtime already defaults it to false, and gospice's equivalent
-    // field is "omitempty".
     @SerializedName("sample_data_enabled")
-    private Boolean sampleDataEnabled;
+    private boolean sampleDataEnabled;
 
     @SerializedName("prompt_cache_key")
     private String promptCacheKey;
@@ -94,7 +90,9 @@ public class NsqlRequest {
     /**
      * Includes sample rows in the context given to the model. It improves
      * generation on ambiguous schemas at the cost of sending data values to
-     * the model.
+     * the model. Off unless set, and every request states the choice, so a
+     * runtime that samples by default does not sample for a request that
+     * left it off.
      *
      * @param sampleDataEnabled whether to include sample data
      * @return this request
@@ -129,7 +127,7 @@ public class NsqlRequest {
     }
 
     public boolean isSampleDataEnabled() {
-        return Boolean.TRUE.equals(this.sampleDataEnabled);
+        return this.sampleDataEnabled;
     }
 
     public String getPromptCacheKey() {
