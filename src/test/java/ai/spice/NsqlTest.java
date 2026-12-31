@@ -155,9 +155,25 @@ public class NsqlTest extends TestCase {
         assertTrue(lastBody.get().contains("\"model\":\"my-model\""));
         assertFalse(lastBody.get().contains("prompt_cache_key"));
         assertFalse(lastBody.get().contains("datasets"));
-        // sample_data_enabled defaults to false server-side; a query-only
-        // request must omit it rather than always sending "false".
-        assertFalse(lastBody.get().contains("sample_data_enabled"));
+    }
+
+    public void testNsqlSendsSampleDataOffWhenNotSet() throws Exception {
+        SpiceClient client = newClient(null);
+        client.nsql(new NsqlRequest("q"));
+        assertTrue(lastBody.get(), lastBody.get().contains("\"sample_data_enabled\":false"));
+    }
+
+    public void testNsqlGenerateSqlSendsSampleDataOffWhenNotSet() throws Exception {
+        responseBody = "SELECT 1";
+        SpiceClient client = newClient(null);
+        client.nsqlGenerateSql(new NsqlRequest("q"));
+        assertTrue(lastBody.get(), lastBody.get().contains("\"sample_data_enabled\":false"));
+    }
+
+    public void testNsqlSendsSampleDataOffWhenSetToFalse() throws Exception {
+        SpiceClient client = newClient(null);
+        client.nsql(new NsqlRequest("q").withSampleDataEnabled(false));
+        assertTrue(lastBody.get(), lastBody.get().contains("\"sample_data_enabled\":false"));
     }
 
     public void testNsqlRequestBodyIncludesSampleDataEnabledWhenSet() throws Exception {
