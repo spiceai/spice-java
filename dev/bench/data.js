@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798618301414,
+  "lastUpdate": 1798704697063,
   "repoUrl": "https://github.com/spiceai/spice-java",
   "entries": {
     "spice-java in-process benchmarks": [
@@ -6168,6 +6168,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "sql() p50",
             "value": 855,
+            "unit": "us"
+          },
+          {
+            "name": "param-root bytes per 100 binds",
+            "value": 3490,
+            "unit": "bytes"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Emma",
+            "username": "spiceemma",
+            "email": "98318442+spiceemma@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "831611892e032f13f8fa07f9e301af1e426190c0",
+          "message": "fix: send sample_data_enabled=false with an NSQL request so older runtimes do not sample data (#98)",
+          "timestamp": "2026-12-31T05:33:12Z",
+          "url": "https://github.com/spiceai/spice-java/commit/831611892e032f13f8fa07f9e301af1e426190c0"
+        },
+        "date": 1798704696497,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "queryWithParams cached p50",
+            "value": 2692,
+            "unit": "us"
+          },
+          {
+            "name": "queryWithParams uncached p50",
+            "value": 2629,
+            "unit": "us"
+          },
+          {
+            "name": "sql() p50",
+            "value": 983,
             "unit": "us"
           },
           {
