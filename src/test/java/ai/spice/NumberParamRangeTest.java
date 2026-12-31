@@ -83,6 +83,41 @@ public class NumberParamRangeTest extends TestCase {
         }
     }
 
+    /** An unsigned 64-bit number, held as {@code Long.toUnsignedString} reads it. */
+    private static final class Unsigned extends Number {
+        private static final long serialVersionUID = 1L;
+        private final long bits;
+
+        Unsigned(long bits) {
+            this.bits = bits;
+        }
+
+        @Override
+        public int intValue() {
+            return (int) bits;
+        }
+
+        @Override
+        public long longValue() {
+            return bits;
+        }
+
+        @Override
+        public float floatValue() {
+            return (float) doubleValue();
+        }
+
+        @Override
+        public double doubleValue() {
+            return new java.math.BigInteger(Long.toUnsignedString(bits)).doubleValue();
+        }
+
+        @Override
+        public String toString() {
+            return Long.toUnsignedString(bits);
+        }
+    }
+
     private static void assertRejected(Number value, ArrowType type, String reason) throws Exception {
         try (SpiceClient client = SpiceClient.builder().build()) {
             try (VectorSchemaRoot root = client.createParameterRoot(Param.of(value, type))) {
@@ -123,6 +158,19 @@ public class NumberParamRangeTest extends TestCase {
     public void testNumberBeyondLongIsRejected() throws Exception {
         assertRejected(new Ratio(1e30), INT64, "not a whole number");
         assertRejected(new Ratio(1e30), UINT64, "not a whole number");
+    }
+
+    public void testUnsignedNumberAboveLongStillBindsAsUInt64() throws Exception {
+        try (SpiceClient client = SpiceClient.builder().build();
+                VectorSchemaRoot root = client.createParameterRoot(
+                        Param.of(new Unsigned(Long.MIN_VALUE), UINT64),
+                        Param.of(new Unsigned(-1L), UINT64))) {
+            assertEquals(new java.math.BigInteger("9223372036854775808"),
+                    ((UInt8Vector) root.getVector(0)).getObjectNoOverflow(0));
+            assertEquals(new java.math.BigInteger("18446744073709551615"),
+                    ((UInt8Vector) root.getVector(1)).getObjectNoOverflow(0));
+        }
+        assertRejected(new Unsigned(Long.MIN_VALUE), INT64, "not a whole number");
     }
 
     public void testInRangeNumbersStillBind() throws Exception {

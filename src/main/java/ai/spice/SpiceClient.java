@@ -1480,7 +1480,7 @@ public class SpiceClient implements AutoCloseable {
                     ((UInt8Vector) vector).setSafe(index,
                             wholeNumberInRange((Number) value, BigInteger.ZERO, MAX_UINT64, type));
                 } else {
-                    ((UInt8Vector) vector).setSafe(index, exactLong((Number) value, type));
+                    ((UInt8Vector) vector).setSafe(index, exactUnsignedLong((Number) value, type));
                 }
             }
             // Floating point vectors
@@ -1620,6 +1620,22 @@ public class SpiceClient implements AutoCloseable {
                     + ": pass a long, a BigInteger or a BigDecimal");
         }
         return number;
+    }
+
+    /**
+     * Returns {@code value.longValue()} for an unsigned 64-bit type, where a
+     * value of 2^63 or more is held in the sign bit, as
+     * {@code Long.toUnsignedString} reads it.
+     *
+     * @throws IllegalArgumentException if {@code longValue()} is not the value
+     */
+    static long exactUnsignedLong(Number value, ArrowType type) {
+        long number = value.longValue();
+        if (number < 0 && !(value instanceof Long)
+                && value.doubleValue() == new BigInteger(Long.toUnsignedString(number)).doubleValue()) {
+            return number;
+        }
+        return exactLong(value, type);
     }
 
     /**
