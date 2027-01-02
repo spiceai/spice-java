@@ -33,6 +33,7 @@ import org.apache.arrow.memory.BufferAllocator;
 import org.apache.arrow.vector.BigIntVector;
 import org.apache.arrow.vector.FieldVector;
 import org.apache.arrow.vector.IntVector;
+import org.apache.arrow.vector.LargeVarCharVector;
 import org.apache.arrow.vector.VarCharVector;
 import org.apache.arrow.vector.VectorSchemaRoot;
 import org.apache.arrow.vector.complex.ListVector;
@@ -54,6 +55,8 @@ import junit.framework.Assert;
 final class DictionaryResults {
 
     static final int ROWS = 4;
+    /** Added to a variant to give its color dictionary LargeUtf8 values instead of Utf8. */
+    static final int LARGE_COLORS = 100;
 
     private static final String[][] COLORS = { { "red", "green" }, { "blue", "red", "green" } };
     private static final String[][] TAGS = { { "a", "b" }, { "c" } };
@@ -97,7 +100,8 @@ final class DictionaryResults {
         String[] colors = COLORS[variant % COLORS.length];
         String[] tagValues = TAGS[variant % TAGS.length];
         DictionaryProvider.MapDictionaryProvider dictionaries = new DictionaryProvider.MapDictionaryProvider(
-                new Dictionary(strings(allocator, "colors", colors), COLOR_ENCODING),
+                new Dictionary(variant >= LARGE_COLORS ? largeStrings(allocator, "colors", colors)
+                        : strings(allocator, "colors", colors), COLOR_ENCODING),
                 new Dictionary(strings(allocator, "tags", tagValues), TAG_ENCODING));
 
         Schema schema = new Schema(Arrays.asList(
@@ -122,6 +126,16 @@ final class DictionaryResults {
         tagIndices.setValueCount(ROWS * 2);
         root.setRowCount(ROWS);
         return new Result(root, dictionaries);
+    }
+
+    private static LargeVarCharVector largeStrings(BufferAllocator allocator, String name, String[] values) {
+        LargeVarCharVector vector = new LargeVarCharVector(name, allocator);
+        vector.allocateNew();
+        for (int i = 0; i < values.length; i++) {
+            vector.setSafe(i, values[i].getBytes(StandardCharsets.UTF_8));
+        }
+        vector.setValueCount(values.length);
+        return vector;
     }
 
     private static VarCharVector strings(BufferAllocator allocator, String name, String[] values) {

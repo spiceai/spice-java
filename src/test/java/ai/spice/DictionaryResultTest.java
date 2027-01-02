@@ -23,6 +23,7 @@ SOFTWARE.
 package ai.spice;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -34,6 +35,8 @@ import org.apache.arrow.vector.dictionary.Dictionary;
 import org.apache.arrow.vector.dictionary.DictionaryProvider;
 import org.apache.arrow.vector.ipc.ArrowReader;
 import org.apache.arrow.vector.ipc.ArrowStreamWriter;
+
+import static org.junit.Assert.assertThrows;
 
 import junit.framework.TestCase;
 
@@ -102,6 +105,37 @@ public class DictionaryResultTest extends TestCase {
                 }
                 assertFalse(reader.loadNextBatch());
             }
+        }
+    }
+
+    public void testSqlWithParamsRefusesAnEndpointWithAnotherDictionaryType() throws Exception {
+        try (TestFlightSqlServer server = new TestFlightSqlServer()) {
+            server.dictionaryResult = true;
+            server.endpointCount = 2;
+            server.laterEndpointVariantOffset = DictionaryResults.LARGE_COLORS;
+            try (SpiceClient client = SpiceClient.builder().withFlightAddress(server.flightUri()).build()) {
+                try (ArrowReader reader = client.sqlWithParams("SELECT id, color, tags FROM t WHERE id >= $1", 0)) {
+                    assertTrue(reader.loadNextBatch());
+                    IOException e = assertThrows(IOException.class, reader::loadNextBatch);
+                    assertTrue(e.getMessage(), e.getMessage().contains("different value type"));
+                }
+                assertEquals(0, client.allocator().getAllocatedMemory());
+            }
+        }
+    }
+
+    public void testAsyncResultsRefuseAChunkWithAnotherDictionaryType() throws Exception {
+        try (TestFlightSqlServer server = new TestFlightSqlServer();
+                SpiceClient client = SpiceClient.builder().withFlightAddress(server.flightUri()).build()) {
+            AsyncQuery query = client.query("SELECT id, color, tags FROM t2");
+            server.setAsyncQueryChunks(query.getQueryId(),
+                    Arrays.asList(chunk(0), chunk(1 + DictionaryResults.LARGE_COLORS)), 2 * DictionaryResults.ROWS);
+            try (ArrowReader reader = query.results()) {
+                assertTrue(reader.loadNextBatch());
+                IOException e = assertThrows(IOException.class, reader::loadNextBatch);
+                assertTrue(e.getMessage(), e.getMessage().contains("different value type"));
+            }
+            assertEquals(0, client.allocator().getAllocatedMemory());
         }
     }
 

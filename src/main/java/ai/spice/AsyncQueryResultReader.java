@@ -161,6 +161,11 @@ final class AsyncQueryResultReader extends ArrowReader {
                             "Result chunk " + index + " returned inconsistent schema. Expected: " + schema
                                     + ", got: " + chunkSchema);
                 }
+                if (!ResultDictionaries.matches(messageSchema, chunkSchema, currentChunkReader)) {
+                    closeCurrentChunkQuietly(null);
+                    throw new IOException("Result chunk " + index
+                            + " returned a dictionary with a different value type. Expected: " + messageSchema);
+                }
             }
         }
     }

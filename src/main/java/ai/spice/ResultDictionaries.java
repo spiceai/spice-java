@@ -62,6 +62,19 @@ final class ResultDictionaries {
     }
 
     /**
+     * Whether a later stream of the same result, whose schema is
+     * {@code schema}, has every dictionary {@code expected} names with the
+     * same value type.
+     */
+    static boolean matches(Schema expected, Schema schema, DictionaryProvider dictionaries) {
+        try {
+            return expected.equals(messageSchema(schema, dictionaries));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    /**
      * Returns the current values of dictionary {@code id} as a batch that
      * shares their buffers. The caller closes it, which
      * {@code ArrowReader.loadDictionary} does.

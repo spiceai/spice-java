@@ -125,6 +125,11 @@ final class FlightInfoReader extends ArrowReader {
                 throw new IOException(
                         "Endpoint returned inconsistent schema. Expected: " + schema + ", got: " + streamSchema);
             }
+            if (!ResultDictionaries.matches(messageSchema, streamSchema, stream.getDictionaryProvider())) {
+                closeStreamQuietly(null);
+                throw new IOException(
+                        "Endpoint returned a dictionary with a different value type. Expected: " + messageSchema);
+            }
         }
     }
 
