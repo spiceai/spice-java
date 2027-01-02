@@ -119,6 +119,10 @@ final class TestFlightSqlServer implements AutoCloseable {
     volatile int endpointCount = 1;
     volatile int batchesPerEndpoint = 1;
     volatile int rowsPerBatch = 10;
+    /** When set, every DoGet serves {@link DictionaryResults}, one variant per endpoint. */
+    volatile boolean dictionaryResult;
+    /** Added to the variant every endpoint after the first serves. */
+    volatile int laterEndpointVariantOffset;
 
     /** Parameter values (row 0 of each vector) captured from the last DoPut. */
     volatile List<Object> lastBoundParameters;
@@ -384,6 +388,18 @@ final class TestFlightSqlServer implements AutoCloseable {
     private void serveData(int endpointIndex, org.apache.arrow.flight.FlightProducer.ServerStreamListener listener) {
         doGetCalls.incrementAndGet();
         runningDoGets.register();
+        if (dictionaryResult) {
+            try (BufferAllocator streamAllocator = allocator.newChildAllocator("doget", 0, Long.MAX_VALUE);
+                    DictionaryResults.Result result = DictionaryResults.create(streamAllocator,
+                            endpointIndex == 0 ? 0 : endpointIndex + laterEndpointVariantOffset)) {
+                listener.start(result.root, result.dictionaries);
+                listener.putNext();
+                listener.completed();
+            } finally {
+                runningDoGets.arriveAndDeregister();
+            }
+            return;
+        }
         try (BufferAllocator streamAllocator = allocator.newChildAllocator("doget", 0, Long.MAX_VALUE);
                 VectorSchemaRoot root = VectorSchemaRoot.create(RESULT_SCHEMA, streamAllocator)) {
             listener.start(root);

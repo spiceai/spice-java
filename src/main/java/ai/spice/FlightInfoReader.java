@@ -35,6 +35,7 @@ import org.apache.arrow.flight.sql.FlightSqlClient;
 import org.apache.arrow.memory.BufferAllocator;
 import org.apache.arrow.vector.VectorSchemaRoot;
 import org.apache.arrow.vector.VectorUnloader;
+import org.apache.arrow.vector.dictionary.DictionaryProvider;
 import org.apache.arrow.vector.ipc.ArrowReader;
 import org.apache.arrow.vector.ipc.message.ArrowRecordBatch;
 import org.apache.arrow.vector.types.pojo.Schema;
@@ -54,6 +55,7 @@ final class FlightInfoReader extends ArrowReader {
     private final CallOption[] streamOptions;
     private final List<FlightEndpoint> endpoints;
     private final Schema schema;
+    private final Schema messageSchema;
     private int nextEndpointIndex;
     private FlightStream currentStream;
     private long bytesRead;
@@ -73,11 +75,13 @@ final class FlightInfoReader extends ArrowReader {
             if (endpoints.isEmpty()) {
                 this.schema = flightInfo.getSchemaOptional()
                         .orElseGet(() -> new Schema(Collections.emptyList()));
+                this.messageSchema = this.schema;
             } else {
                 FlightStream stream = client.getStream(endpoints.get(0).getTicket(), streamOptions);
                 this.nextEndpointIndex = 1;
                 this.schema = awaitSchemaOrClose(stream);
                 this.currentStream = stream;
+                this.messageSchema = ResultDictionaries.messageSchema(this.schema, stream.getDictionaryProvider());
             }
             ensureInitialized();
         } catch (IOException | RuntimeException e) {
@@ -91,6 +95,7 @@ final class FlightInfoReader extends ArrowReader {
         while (currentStream != null) {
             if (currentStream.next()) {
                 VectorSchemaRoot streamRoot = currentStream.getRoot();
+                loadDictionaries(currentStream.getDictionaryProvider());
                 VectorUnloader unloader = new VectorUnloader(streamRoot);
                 try (ArrowRecordBatch batch = unloader.getRecordBatch()) {
                     bytesRead += batch.computeBodyLength();
@@ -120,6 +125,11 @@ final class FlightInfoReader extends ArrowReader {
                 throw new IOException(
                         "Endpoint returned inconsistent schema. Expected: " + schema + ", got: " + streamSchema);
             }
+            if (!ResultDictionaries.matches(messageSchema, streamSchema, stream.getDictionaryProvider())) {
+                closeStreamQuietly(null);
+                throw new IOException(
+                        "Endpoint returned a dictionary with a different value type. Expected: " + messageSchema);
+            }
         }
     }
 
@@ -143,7 +153,13 @@ final class FlightInfoReader extends ArrowReader {
 
     @Override
     protected Schema readSchema() throws IOException {
-        return schema;
+        return messageSchema;
+    }
+
+    private void loadDictionaries(DictionaryProvider source) throws IOException {
+        for (Long id : getDictionaryVectors().keySet()) {
+            loadDictionary(ResultDictionaries.unload(id, source));
+        }
     }
 
     private void closeStreamQuietly(Exception pending) {
