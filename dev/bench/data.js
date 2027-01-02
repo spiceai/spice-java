@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798791105136,
+  "lastUpdate": 1798877402509,
   "repoUrl": "https://github.com/spiceai/spice-java",
   "entries": {
     "spice-java in-process benchmarks": [
@@ -6252,6 +6252,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "sql() p50",
             "value": 787,
+            "unit": "us"
+          },
+          {
+            "name": "param-root bytes per 100 binds",
+            "value": 3490,
+            "unit": "bytes"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Emma",
+            "username": "spiceemma",
+            "email": "98318442+spiceemma@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "3629b6f17b20675357ff2b7c14fe2c84482ea1db",
+          "message": "fix: reject an array or an object without toString() bound as a string parameter (#99)\n\nA value given an Arrow string type was bound as value.toString(), so a\nbyte[] went out as its class name and identity hash (\"[B@a63643e\").",
+          "timestamp": "2027-01-02T02:41:54Z",
+          "url": "https://github.com/spiceai/spice-java/commit/3629b6f17b20675357ff2b7c14fe2c84482ea1db"
+        },
+        "date": 1798877402011,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "queryWithParams cached p50",
+            "value": 2233,
+            "unit": "us"
+          },
+          {
+            "name": "queryWithParams uncached p50",
+            "value": 2116,
+            "unit": "us"
+          },
+          {
+            "name": "sql() p50",
+            "value": 882,
             "unit": "us"
           },
           {
