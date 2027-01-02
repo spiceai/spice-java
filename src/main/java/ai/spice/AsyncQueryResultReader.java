@@ -56,6 +56,7 @@ final class AsyncQueryResultReader extends ArrowReader {
     /** {@link #declaredChunkCount}, floored to 1 so chunk 0 is always attempted for a schema. */
     private final int chunkCount;
     private final Schema schema;
+    private final Schema messageSchema;
     private int nextChunkIndex;
     private ArrowStreamReader currentChunkReader;
     private long bytesRead;
@@ -86,8 +87,10 @@ final class AsyncQueryResultReader extends ArrowReader {
             if (openChunk(0)) {
                 this.nextChunkIndex = 1;
                 this.schema = this.currentChunkReader.getVectorSchemaRoot().getSchema();
+                this.messageSchema = ResultDictionaries.messageSchema(this.schema, this.currentChunkReader);
             } else {
                 this.schema = new Schema(Collections.emptyList());
+                this.messageSchema = this.schema;
             }
             ensureInitialized();
         } catch (IOException | RuntimeException e) {
@@ -101,6 +104,9 @@ final class AsyncQueryResultReader extends ArrowReader {
         while (currentChunkReader != null) {
             if (currentChunkReader.loadNextBatch()) {
                 VectorSchemaRoot chunkRoot = currentChunkReader.getVectorSchemaRoot();
+                for (Long id : getDictionaryVectors().keySet()) {
+                    loadDictionary(ResultDictionaries.unload(id, currentChunkReader));
+                }
                 VectorUnloader unloader = new VectorUnloader(chunkRoot);
                 try (ArrowRecordBatch batch = unloader.getRecordBatch()) {
                     bytesRead += batch.computeBodyLength();
@@ -171,7 +177,7 @@ final class AsyncQueryResultReader extends ArrowReader {
 
     @Override
     protected Schema readSchema() throws IOException {
-        return schema;
+        return messageSchema;
     }
 
     private void closeCurrentChunkQuietly(Exception pending) {
